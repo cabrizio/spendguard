@@ -1,12 +1,13 @@
 import { createServerClient } from "@supabase/ssr";
 import type { NextRequest, NextResponse } from "next/server";
+import type { Database } from "./database.types";
 import { supabaseConfig } from "./config";
 
 // Return the same response from the route so refreshed cookies and cache headers survive.
 export function routeClient(request: NextRequest, response: NextResponse) {
   const { url, key } = supabaseConfig();
   response.headers.set("Cache-Control", "private, no-store");
-  return createServerClient(url, key, {
+  return createServerClient<Database>(url, key, {
     cookieOptions: {
       httpOnly: true,
       sameSite: "lax",

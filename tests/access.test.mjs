@@ -118,8 +118,106 @@ test("family budget policies", async (t) => {
       );
     },
   );
+  await t.test(
+    "household validation and ownership apply to direct writes",
+    async () => {
+      await signIn(owner);
+      for (const [name, zone] of [
+        ["Maple", "Mars/Olympus"],
+        ["Tree", "+03:00"],
+        ["   ", "UTC"],
+        ["\t", "UTC"],
+        ["x".repeat(81), "UTC"],
+      ]) {
+        await assert.rejects(
+          db.query("insert into households(name,time_zone) values ($1,$2)", [
+            name,
+            zone,
+          ]),
+          { code: "23514" },
+        );
+      }
+      await assert.rejects(
+        db.query("insert into households(name, owner_id) values ('Other',$1)", [
+          stranger,
+        ]),
+        /row-level security/,
+      );
+    },
+  );
+  const summary = async (id) =>
+    (await db.query("select * from household_month($1)", [id])).rows;
+  await t.test(
+    "two households have independent local months and totals",
+    async () => {
+      await signIn(owner);
+      const {
+        rows: [second],
+      } = await db.query(
+        "insert into households(name,time_zone) values ('  Cedar  ','Pacific/Kiritimati') returning *",
+      );
+      assert.equal(second.name, "Cedar");
+      assert.equal(second.owner_id, owner);
+      const [{ month_start }] = await summary(second.id);
+      const [{ expected }] = (
+        await db.query(
+          "select to_char(now() at time zone 'Pacific/Kiritimati','YYYY-MM-01') as expected",
+        )
+      ).rows;
+      assert.equal(month_start, expected);
+      assert.deepEqual(await summary(second.id), [
+        {
+          month_start,
+          spent_cents: "0",
+          planned_cents: "0",
+          has_limits: false,
+        },
+      ]);
+      await db.query("insert into budgets values ($1,$2,'Transport',70000)", [
+        second.id,
+        month_start,
+      ]);
+      await db.query(
+        `insert into expenses(household_id,spent_on,payee,category,amount_cents)
+      select $1, d, 'Market', 'Groceries', 2505 from unnest(array[
+        $2::date - 1, $2::date, ($2::date + interval '1 month')::date
+      ]) as dates(d)`,
+        [second.id, month_start],
+      );
+      assert.deepEqual(await summary(second.id), [
+        {
+          month_start,
+          spent_cents: "2505",
+          planned_cents: "70000",
+          has_limits: true,
+        },
+      ]);
+      const [maple] = await summary(home);
+      // The separate fixture's only expense is 125 cents in February 2024.
+      assert.equal(
+        maple.spent_cents,
+        maple.month_start === "2024-02-01" ? "125" : "0",
+      );
+      await signIn(member);
+      assert.deepEqual(await summary(second.id), []);
+      await db.exec("reset role");
+      await db.query("insert into household_members values ($1,$2)", [
+        second.id,
+        member,
+      ]);
+      await signIn(member);
+      assert.deepEqual((await db.query("select name from households")).rows, [
+        { name: "Cedar" },
+      ]);
+      assert.equal((await summary(second.id))[0].spent_cents, "2505");
+      await db.exec("reset role; delete from household_members");
+      await signIn(member);
+      assert.deepEqual(await summary(second.id), []);
+    },
+  );
   await t.test("anonymous access denied", async () => {
     await db.exec("set role anon");
     await assert.rejects(expenses(), /permission denied/);
+    await assert.rejects(summary(home), /permission denied/);
   });
 });

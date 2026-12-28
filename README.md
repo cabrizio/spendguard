@@ -5,9 +5,10 @@ limits, add sample expenses and see what remains. This scaffold uses Next.js
 App Router, TypeScript, Tailwind CSS, shadcn/ui and Supabase.
 
 **Current scope.** The dashboard runs entirely in memory for June 2026.
-Refresh resets sample changes. With Supabase enabled, email sign-in opens a
-separate, read-only household list. Household creation, invitations, persistent
-transactions and editable limits are planned MVP work.
+Refresh resets sample changes. With Supabase enabled, sign in to create
+households, switch between them and see each household’s current monthly totals.
+Private households persist across reloads. Invitations, transaction entry and
+editable limits are planned MVP work.
 
 ## Run locally
 
@@ -75,6 +76,28 @@ and magic-link templates. Set NEXT_PUBLIC_SUPABASE_URL and
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env.local before building or starting
 the app. These are public client settings. Never use a privileged key.
 Exclude callback query strings from access logs.
+
+## Create and switch households
+
+Use the signed-in **Your households** page. Enter a name, choose a time zone
+and select **Create household**. The first budget starts at zero. The owner
+and any members see the current month in the household’s local time zone.
+Choose **New household** to add another. Select a name to switch. Reloading
+keeps the active household. A link alone never grants access.
+
+Existing installations need the household selection migration. Review
+`supabase/migrations/20261228000200_household_selection.sql` and apply it with
+`npx supabase migration up --local` on your local stack. Run
+`npm run test:households` alongside `npm run dev:local` to check two-account
+isolation, invalid input, creation and switching. This adds two synthetic users
+and two households to local Supabase.
+
+After schema changes, regenerate the typed client schema from your local stack.
+
+```sh
+npx supabase gen types typescript --schema public > src/lib/supabase/database.types.ts
+npx prettier --write src/lib/supabase/database.types.ts
+```
 
 ## UI components and attribution
 

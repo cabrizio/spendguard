@@ -11,10 +11,10 @@ MAIL = "http://127.0.0.1:54324/api/v1"
 EMAIL = f"spendguard-{uuid4().hex}@example.test"
 
 
-def read_link(page, previous):
+def read_link(page, email, previous):
     for _ in range(40):
         inbox = page.request.get(
-            f"{MAIL}/search", params={"query": f"to:{EMAIL}"}
+            f"{MAIL}/search", params={"query": f"to:{email}"}
         ).json()
         for item in inbox["messages"]:
             if item["ID"] == previous:
@@ -27,19 +27,24 @@ def read_link(page, previous):
     raise AssertionError("Local email was not delivered")
 
 
-def exercise(page, previous=None):
+def sign_in(page, email, previous=None):
     page.goto(f"{APP}/households")
     expect(page).to_have_url(f"{APP}/auth")
-    page.get_by_label("Email address").fill(EMAIL)
+    page.get_by_label("Email address").fill(email)
     page.get_by_role("button", name="Send sign-in link").click()
     expect(page.get_by_role("status")).to_contain_text("Open it in this browser")
-    message_id, link = read_link(page, previous)
+    message_id, link = read_link(page, email, previous)
     try:
         page.goto(link)
     except Exception:
         raise AssertionError("Could not follow the local sign-in link") from None
     expect(page).to_have_url(f"{APP}/households")
     expect(page.get_by_text("No households yet")).to_be_visible()
+    return message_id
+
+
+def exercise(page, previous=None):
+    message_id = sign_in(page, EMAIL, previous)
     page.goto(f"{APP}/auth")
     expect(page).to_have_url(f"{APP}/households")
     response = page.reload()

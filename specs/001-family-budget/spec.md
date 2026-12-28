@@ -86,3 +86,19 @@ conversion, offline writes, personal hidden entries and automated advice are def
   independent of the session and usable without Supabase configuration.
 - Household creation and switching belong to T006. Passwords, third-party
   identity providers and real email delivery from the local stack are excluded.
+
+## US1 household acceptance criteria (T006)
+
+- A verified user creates Maple with a trimmed name of 1–80 characters and a
+  named IANA time zone or UTC. Reject whitespace-only names, numeric offsets and
+  unknown zones without inserting a row. The creator becomes owner.
+- Select the new household immediately. Display its role, time zone and current
+  local calendar month. Show $0.00 spent and a prompt to set limits when empty.
+  A $25.05 expense on the first day counts, one on the next month's first day
+  does not. Limit editing belongs to T007.
+- Switching between Maple and Cedar changes the active URL and summary together.
+  Reload retains the selection. Missing, malformed and inaccessible selections
+  return the same unavailable state without displaying another household's totals.
+- A second account cannot see either household until membership is granted.
+  A member sees only shared households and loses access on the next request
+  after removal. Invitations remain T010 work.

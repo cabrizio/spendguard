@@ -45,3 +45,12 @@ only to Mailpit locally. Test the public and protected routes, link delivery,
 retry, refresh and logout in Chromium. A same-origin POST handler owns session
 changes. Refresh cookies in proxy and verify the user again on the server
 before querying households through RLS. Keep session responses private.
+
+### T006 household selection
+
+Use an authenticated server action to create households. Derive ownership from
+the caller's session. Source the zone selector and write validation from PostgreSQL.
+Generate TypeScript types from the migrated local public schema. Resolve the URL
+selection against RLS-visible households and fetch one invoker-rights monthly
+summary with half-open date bounds. Test invalid input, membership changes and
+month boundaries in PostgreSQL, then create and switch as two local browser users.

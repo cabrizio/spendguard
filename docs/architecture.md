@@ -6,7 +6,10 @@ The application is a single Next.js App Router deployment with a Supabase projec
 per environment. This keeps authorization close to the data and avoids maintaining
 a separate API server. The initial route is a static sample with interactive React
 state. It never authenticates, stores personal information or calls Supabase.
-The separate /auth flow opens /households, a private, read-only list.
+The separate /auth flow opens /households for creation, selection and
+current-month totals. The household query parameter identifies the selection.
+An absent parameter selects the first visible household by name and ID. An
+explicit selection must match an RLS-visible row, even on reload.
 
 ```mermaid
 flowchart LR
@@ -31,8 +34,11 @@ flowchart LR
   RLS. Mark private responses uncached. Use a publishable key only.
 - **Data.** The Supabase Data API applies PostgreSQL grants and row-level
   security (RLS) even for direct calls. See the [schema](../specs/001-family-budget/data-model.md).
-  The migration is the source of truth. Regenerate database types when household
-  creation is implemented. Use separate projects for local,
+  Migrations are the source of truth for src/lib/supabase/database.types.ts.
+  The creation action verifies the caller, keeps a stable form ID for retries
+  and lets PostgreSQL set the owner from auth.uid(). The household_month
+  function sums expenses and limits as the caller, independently of pagination.
+  Use separate projects for local,
   staging and production. Keep elevated access out of request handlers.
 - **Operations.** Run migrations against a disposable local stack first, take
   a backup before production changes and use a reviewed forward repair or

@@ -16,3 +16,8 @@ For T005, stop the demo server and use `npm run dev:local` with Supabase
 running. In a second terminal run `npm run test:auth`. Expect private navigation
 to require email verification, login to survive reload, and sign-out to revoke
 access in that browser. See [spec.md](spec.md) for all acceptance scenarios.
+
+For T006, apply pending local migrations, then run `npm run test:households`
+against the same local server. Confirm two households can be created, a
+switched household persists across reload and an unrelated account cannot
+access either URL. The database tests also cover membership and revocation.

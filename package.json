@@ -19,7 +19,8 @@
     "db:cloud": "bash scripts/start-cloud.sh",
     "db:check": "node scripts/check-supabase.mjs",
     "dev:local": "node scripts/dev-local.mjs",
-    "test:auth": "python3 tests/auth/session.py"
+    "test:auth": "python3 tests/auth/session.py",
+    "test:households": "python3 -B tests/auth/households.py"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^6.0.0",

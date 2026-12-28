@@ -21,7 +21,12 @@ The enum contains Housing, Groceries, Transport, Leisure and Other.
 | Direct membership changes | No | No | No |
 
 New authenticated users may create households only for themselves. Only payee,
-date, category and amount can change on an expense. Current migration enforces
-the matrix, foreign keys, amounts, month and basic names. Before release add
-verified time zone and future-date checks, versioned updates and owner-managed
+date, category and amount can change on an expense. The migrations enforce
+the matrix, foreign keys, amounts, month, trimmed names and time zones.
+The household_time_zones view exposes regional PostgreSQL zone names and UTC.
+A trigger uses the same catalog for inserts and edits. The household_month
+function returns one visible household’s local month start, cent totals as
+decimal strings and whether any limits exist. It returns no rows for strangers.
+
+Before release add future-date checks, versioned updates and owner-managed
 invites (pending → consumed, revoked or expired) via restricted operations.
