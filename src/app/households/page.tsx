@@ -25,9 +25,11 @@ const householdUrl = (id: string) => "/households?household=" + id;
 function MonthlyTotals({
   summary,
   owner,
+  householdId,
 }: {
   summary: Summary;
   owner: boolean;
+  householdId: string;
 }) {
   const month = new Date(summary.month_start + "T00:00:00Z").toLocaleDateString(
     "en-US",
@@ -68,6 +70,14 @@ function MonthlyTotals({
               : "The owner hasn’t set category limits for this month."}
           </p>
         )}
+        <Button asChild className="mt-5 h-11 rounded-xl">
+          <Link
+            href={`/budget?household=${householdId}&month=${summary.month_start.slice(0, 7)}`}
+            prefetch={false}
+          >
+            {owner ? "Manage limits" : "View limits"}
+          </Link>
+        </Button>
       </div>
     </section>
   );
@@ -153,7 +163,11 @@ async function Workspace({ household, create }: Params) {
           <Globe2 size={16} />
           <span className="wrap-anywhere">{active.time_zone}</span>
         </p>
-        <MonthlyTotals summary={summary} owner={owner} />
+        <MonthlyTotals
+          summary={summary}
+          owner={owner}
+          householdId={active.id}
+        />
       </div>
       <nav
         aria-label="Switch household"

@@ -20,4 +20,4 @@ export async function proxy(request: NextRequest) {
   return redirect;
 }
 
-export const config = { matcher: ["/households/:path*", "/auth"] };
+export const config = { matcher: ["/households/:path*", "/budget/:path*", "/auth"] };

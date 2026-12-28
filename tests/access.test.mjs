@@ -97,6 +97,54 @@ test("family budget policies", async (t) => {
     await assert.rejects(spend(100), /row-level security/);
     assert.equal((await db.query("delete from expenses")).affectedRows, 0);
   });
+  await t.test("limits are scoped by month, household and owner", async () => {
+    await signIn(owner);
+    const {
+      rows: [other],
+    } = await db.query(
+      "insert into households(name) values ('Birch') returning id",
+    );
+    const save = (id, month, category, cents) =>
+      db.query(
+        `insert into budgets (household_id,month,category,limit_cents) values ($1,$2,$3,$4)
+       on conflict (household_id,month,category) do update set limit_cents=excluded.limit_cents`,
+        [id, month, category, cents],
+      );
+    const total = async (id, month) =>
+      (
+        await db.query(
+          "select sum(limit_cents)::int as cents from budgets where household_id=$1 and month=$2",
+          [id, month],
+        )
+      ).rows[0].cents;
+    const april = "2026-04-01";
+    await save(home, "2026-03-01", "Transport", 1234);
+    await save(other.id, april, "Groceries", 0);
+    await save(home, april, "Groceries", 60000);
+    await save(home, april, "Transport", 10000);
+    assert.equal(await total(home, april), 70000);
+    await save(home, april, "Transport", 12000);
+    assert.equal(await total(home, april), 72000);
+    assert.equal(await total(home, "2026-03-01"), 1234);
+    assert.equal(await total(other.id, april), 0);
+    for (const invalid of [-1, 1000000000]) {
+      await assert.rejects(save(home, april, "Transport", invalid), {
+        code: "23514",
+      });
+    }
+    await signIn(member);
+    assert.equal(await total(home, april), 72000);
+    assert.equal(await total(other.id, april), null);
+    await assert.rejects(save(home, april, "Transport", 50), { code: "42501" });
+    await assert.rejects(save(home, april, "Other", 50), { code: "42501" });
+    assert.equal(
+      (await db.query("update budgets set limit_cents=1")).affectedRows,
+      0,
+    );
+    assert.equal(await total(home, april), 72000);
+    await signIn(stranger);
+    await assert.rejects(save(home, april, "Other", 50), { code: "42501" });
+  });
   await t.test("revocation takes effect on the next query", async () => {
     await db.exec("reset role; delete from household_members");
     await signIn(member);

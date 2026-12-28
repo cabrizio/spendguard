@@ -102,3 +102,19 @@ conversion, offline writes, personal hidden entries and automated advice are def
 - A second account cannot see either household until membership is granted.
   A member sees only shared households and loses access on the next request
   after removal. Invitations remain T010 work.
+
+## US2 monthly category limits (T007)
+
+- From the active household, open its current local month. Show the household,
+  period, saved USD total and all five categories. Navigate across months and
+  years without copying limits. Reload keeps the selected month.
+- The owner can set or edit one category at a time. Display “Not set” for an
+  absent limit and $0.00 for an explicit zero. Reject blank, negative, non-decimal,
+  over-cap and excess-precision inputs inline. Cancel or failed validation leaves
+  the saved amount and total intact.
+- Verify April groceries of $600 and transport of $100 total $700. Editing
+  transport to $120 results in $720. March and a second household are unchanged.
+- Members see the same saved limits without edit controls. Deny writes by
+  nonowners and deny access to strangers and former members. Never expose a
+  previous household's totals on an unavailable selection.
+- Removing limits, copying a previous month and expense entry are outside T007.

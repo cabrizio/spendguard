@@ -45,6 +45,16 @@ flowchart LR
   restore to a separate database after failure. Track error class, request ID
   and latency only. Never log request bodies, raw database errors or auth cookies.
 
+## Monthly category limits
+
+The protected /budget route checks the selected household against the session.
+It reads only the selected month’s five possible category rows and sums their
+integer cents. A missing row is distinct from a saved zero. The server action
+checks ownership again, validates the month, category and decimal amount, and
+upserts one row using the household, month start and category as its key.
+The existing owner policy applies to both inserts and updates. Only a confirmed
+save refreshes the budget and household summary.
+
 ## Planned monthly read and write path
 
 1. Verify the session. Resolve household membership on every request.

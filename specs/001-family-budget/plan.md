@@ -54,3 +54,13 @@ Generate TypeScript types from the migrated local public schema. Resolve the URL
 selection against RLS-visible households and fetch one invoker-rights monthly
 summary with half-open date bounds. Test invalid input, membership changes and
 month boundaries in PostgreSQL, then create and switch as two local browser users.
+
+### T007 owner budget forms
+
+Link the household summary to /budget with a household ID and calendar month.
+Use the household_month function for the default month. Read up to five rows
+under RLS and total their integer cents. Recheck the user and ownership in a
+server action, validate the period, enum and USD input, then upsert a single
+row by its composite key. Refresh the budget and household summary on success.
+Test parsing and year rollover, direct database role restrictions, and real
+owner and member sessions against the local stack.

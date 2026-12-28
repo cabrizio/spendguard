@@ -11,7 +11,7 @@
 
 - [x] T005 [US1] Test sign-in, logout and denied access in tests/auth before adding src/proxy.ts and src/app/auth.
 - [x] T006 [US1] Validate zones, generate database types and build creation and switching in src/app/households. Test two users and two households.
-- [ ] T007 [US2] Add monthly owner limit forms in src/app/budget. Verify zero, excess precision, role denial and month isolation.
+- [x] T007 [US2] Add monthly owner limit forms in src/app/budget. Verify zero, excess precision, role denial and month isolation.
 
 ## Ledger and sharing
 

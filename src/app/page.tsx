@@ -2,18 +2,8 @@
 
 import { useRef, useState } from "react";
 import { isConfigured } from "@/lib/supabase/config";
-import {
-  ArrowRight,
-  CalendarDays,
-  Car,
-  House,
-  Plus,
-  Popcorn,
-  Shapes,
-  ShieldCheck,
-  ShoppingBasket,
-  X,
-} from "lucide-react";
+import { ArrowRight, CalendarDays, Plus, ShieldCheck, X } from "lucide-react";
+import { CategoryBadge, categoryStyles } from "@/components/category-badge";
 import { Button } from "@/components/ui/button";
 import {
   limits,
@@ -24,14 +14,6 @@ import {
 } from "@/lib/budget";
 
 const categories = Object.keys(limits) as Category[];
-const styles = {
-  Housing: [House, "bg-[#dcf0e6] text-[#21694e]", "bg-[#439a79]"],
-  Groceries: [ShoppingBasket, "bg-[#ffeed2] text-[#98550c]", "bg-[#eda648]"],
-  Transport: [Car, "bg-[#e2ecfe] text-[#315ea2]", "bg-[#729ad8]"],
-  Leisure: [Popcorn, "bg-[#f0e7fc] text-[#7846a7]", "bg-[#ab8cda]"],
-  Other: [Shapes, "bg-[#fce7df] text-[#9c4929]", "bg-[#e58d73]"],
-} as const;
-
 const samples: Expense[] = [
   { payee: "Whole Foods", category: "Groceries", cents: 8642, day: 18 },
   { payee: "Shell", category: "Transport", cents: 4820, day: 17 },
@@ -48,17 +30,6 @@ const usd = new Intl.NumberFormat("en-US", {
   currency: "USD",
 });
 const money = (cents: number) => usd.format(cents / 100);
-
-function Badge({ category }: { category: Category }) {
-  const [Icon, tint] = styles[category];
-  return (
-    <span
-      className={`grid size-10 shrink-0 place-items-center rounded-xl ${tint}`}
-    >
-      <Icon size={20} aria-hidden />
-    </span>
-  );
-}
 
 function Meter({
   spent,
@@ -161,7 +132,7 @@ export default function Dashboard() {
                 const limit = limits[category];
                 return (
                   <li key={category} className="flex items-center gap-3">
-                    <Badge category={category} />
+                    <CategoryBadge category={category} />
                     <div className="grow">
                       <div className="mb-2 flex flex-wrap justify-between gap-1 text-sm font-semibold">
                         <span>{category}</span>
@@ -175,7 +146,7 @@ export default function Dashboard() {
                       <Meter
                         spent={used}
                         limit={limit}
-                        color={styles[category][2]}
+                        color={categoryStyles[category][2]}
                       />
                       {used > limit && (
                         <p className="mt-1 text-xs text-destructive">
@@ -209,7 +180,7 @@ export default function Dashboard() {
                   className="flex flex-wrap items-center gap-3 py-3 last:pb-0"
                   key={i}
                 >
-                  <Badge category={item.category} />
+                  <CategoryBadge category={item.category} />
                   <div className="min-w-0 flex-1 text-sm">
                     <p className="wrap-anywhere font-semibold">{item.payee}</p>
                     <p className="text-xs text-muted-foreground">

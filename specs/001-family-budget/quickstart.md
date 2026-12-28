@@ -21,3 +21,9 @@ For T006, apply pending local migrations, then run `npm run test:households`
 against the same local server. Confirm two households can be created, a
 switched household persists across reload and an unrelated account cannot
 access either URL. The database tests also cover membership and revocation.
+
+For T007 run `npm run test:budget` against the local stack. Check that the
+owner can save zero, that invalid amounts leave the confirmed total intact,
+and that changing April transport from $100 to $120 moves the April total
+from $700 to $720 without changing March. The second account starts without
+access and gains read-only access through a local test membership.

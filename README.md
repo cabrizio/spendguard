@@ -6,9 +6,9 @@ App Router, TypeScript, Tailwind CSS, shadcn/ui and Supabase.
 
 **Current scope.** The dashboard runs entirely in memory for June 2026.
 Refresh resets sample changes. With Supabase enabled, sign in to create
-households, switch between them and see each household’s current monthly totals.
-Private households persist across reloads. Invitations, transaction entry and
-editable limits are planned MVP work.
+households, switch between them and plan monthly category limits. Households
+and limits persist across reloads. Invitations and private transaction entry
+are planned MVP work.
 
 ## Run locally
 
@@ -98,6 +98,23 @@ After schema changes, regenerate the typed client schema from your local stack.
 npx supabase gen types typescript --schema public > src/lib/supabase/database.types.ts
 npx prettier --write src/lib/supabase/database.types.ts
 ```
+
+## Plan monthly limits
+
+Open **Manage limits** from a household you own. Start with the household’s
+current local month or use the arrows to choose another month. Select **Set**
+or **Edit** beside a category, enter a USD amount and choose **Save limit**.
+Enter digits and an optional decimal point with up to two decimal places.
+Limits range from $0.00 to $9,999,999.99. An unset category adds nothing to
+the total and stays marked **Not set** until you save a value.
+
+Each save applies only to the displayed household, month and category.
+Members can open **View limits** to see the saved amounts. Limits do not
+carry over to the next month.
+
+Run `npm run test:budget` with local Supabase and `npm run dev:local` running.
+The test uses Chromium and two synthetic accounts. It adds one membership
+directly to the local Docker database to verify read-only access.
 
 ## UI components and attribution
 
