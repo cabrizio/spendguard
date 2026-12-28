@@ -42,3 +42,41 @@ export function adjacentMonth(month: string, direction: -1 | 1) {
   const next = date.toISOString().slice(0, 7);
   return isMonth(next) ? next : null;
 }
+
+export function householdToday(zone: string, now = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: zone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
+
+export function isPurchaseDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^(?!0000)\d{4}-\d{2}-\d{2}$/.test(value))
+    return false;
+  const date = new Date(value + "T00:00:00Z");
+  return (
+    Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+  );
+}
+
+// Aggregate cents can exceed Number.MAX_SAFE_INTEGER.
+export function money(cents: string | number) {
+  const value = BigInt(cents);
+  const magnitude = value < 0n ? -value : value;
+  const dollars = (magnitude / 100n).toLocaleString("en-US");
+  return (
+    (value < 0n ? "-$" : "$") +
+    dollars +
+    "." +
+    String(magnitude % 100n).padStart(2, "0")
+  );
+}
+
+export function isUuid(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)
+  );
+}

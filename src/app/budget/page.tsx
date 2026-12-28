@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { CategoryBadge } from "@/components/category-badge";
-import { Button } from "@/components/ui/button";
-import { adjacentMonth, isMonth } from "@/lib/budget";
+import { MonthNav } from "@/components/month-nav";
+import { isUuid, isMonth } from "@/lib/budget";
 import { Constants } from "@/lib/supabase/database.types";
 import { requireUser } from "@/lib/supabase/require-user";
 import { SignOut } from "../auth/forms";
@@ -35,11 +35,7 @@ export default async function Budget({
 }) {
   const { client, user } = await requireUser();
   const { household, month: requested } = await searchParams;
-  if (
-    typeof household !== "string" ||
-    !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(household) ||
-    (requested !== undefined && !isMonth(requested))
-  )
+  if (!isUuid(household) || (requested !== undefined && !isMonth(requested)))
     return <Notice />;
 
   const href = "/budget?household=" + household;
@@ -70,14 +66,6 @@ export default async function Budget({
 
   const owner = home.owner_id === user.id;
   const total = rows.reduce((sum, row) => sum + row.limit_cents, 0);
-  const title = new Date(month + "-01T00:00:00Z").toLocaleDateString("en-US", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-  const previous = adjacentMonth(month, -1);
-  const next = adjacentMonth(month, 1);
-
   return (
     <main className="mx-auto max-w-3xl px-4 py-6 sm:px-8 sm:py-10">
       <header className="mb-6 flex items-center justify-between gap-2">
@@ -98,38 +86,7 @@ export default async function Budget({
         {owner ? "Owner" : "Member"} · {home.time_zone}
       </p>
       <section className="mt-5 rounded-3xl bg-[#d9efe4] p-5 sm:p-7">
-        <nav
-          aria-label="Budget month"
-          className="flex items-center justify-between gap-1"
-        >
-          {previous ? (
-            <Button asChild size="icon" variant="outline">
-              <Link
-                aria-label="Previous month"
-                href={href + "&month=" + previous}
-                prefetch={false}
-              >
-                <ChevronLeft />
-              </Link>
-            </Button>
-          ) : (
-            <span />
-          )}
-          <h2 className="text-center font-semibold sm:text-xl">{title}</h2>
-          {next ? (
-            <Button asChild size="icon" variant="outline">
-              <Link
-                aria-label="Next month"
-                href={href + "&month=" + next}
-                prefetch={false}
-              >
-                <ChevronRight />
-              </Link>
-            </Button>
-          ) : (
-            <span />
-          )}
-        </nav>
+        <MonthNav month={month} href={href} label="Budget month" />
         <div className="mt-5 text-center" aria-live="polite">
           <p className="text-sm font-medium">Monthly budget</p>
           <p className="mt-1 wrap-anywhere text-3xl font-semibold tracking-tight text-[#103f32] sm:text-4xl">
@@ -138,7 +95,16 @@ export default async function Budget({
         </div>
       </section>
       <section className="mt-5 rounded-3xl border bg-white p-4 sm:p-7">
-        <h2 className="text-xl font-bold tracking-tight">Category limits</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-xl font-bold tracking-tight">Category limits</h2>
+          <Link
+            prefetch={false}
+            href={`/expenses?household=${home.id}&month=${month}`}
+            className="text-sm font-semibold text-primary underline"
+          >
+            View expenses
+          </Link>
+        </div>
         <p className="mt-1 mb-3 text-sm text-muted-foreground">
           {owner
             ? "Limits apply to this month only. Unset categories add $0 to the total."

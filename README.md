@@ -6,9 +6,9 @@ App Router, TypeScript, Tailwind CSS, shadcn/ui and Supabase.
 
 **Current scope.** The dashboard runs entirely in memory for June 2026.
 Refresh resets sample changes. With Supabase enabled, sign in to create
-households, switch between them and plan monthly category limits. Households
-and limits persist across reloads. The database supports private purchases
-and monthly balances. The purchase forms (T009) and invitations are upcoming.
+households, switch between them, plan category limits and record purchases.
+Private expenses and monthly balances persist across reloads. Household
+invitations are upcoming.
 
 ## Run locally
 
@@ -116,7 +116,27 @@ Run `npm run test:budget` with local Supabase and `npm run dev:local` running.
 The test uses Chromium and two synthetic accounts. It adds one membership
 directly to the local Docker database to verify read-only access.
 
-## Expense ledger (T008)
+## Record and review private expenses
+
+Choose **View expenses** from a household or monthly budget. Use the arrows
+to switch months. **Remaining** includes all purchases in that month, even
+when the list spans multiple pages. Select **Budget** to review limits.
+
+Choose **Add expense**, enter a payee, positive USD amount, category and
+purchase date, then **Save expense**. Today follows the household’s time zone.
+If the save is unconfirmed, keep the dialog open and use **Retry**. The draft
+and retry ID live in memory until you close the dialog or leave the page.
+
+Use **Edit** to correct your purchases. Owners can edit any household purchase.
+Changing the date to another month opens that month after saving. If another
+person changed the purchase first, reload to review the latest version.
+To remove a purchase, choose **Edit**, **Delete**, then **Confirm deletion**.
+
+Run `npm run test:expenses` alongside local Supabase and `npm run dev:local`.
+This Chromium test adds two synthetic users, a household, a test membership,
+limits and purchases to the local database.
+
+## Expense ledger database
 
 For an existing local stack, review
 [the ledger migration](supabase/migrations/20261228000300_expense_ledger.sql)

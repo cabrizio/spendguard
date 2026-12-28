@@ -3,23 +3,12 @@ import { Check, House, Plus, CalendarDays, Globe2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/supabase/require-user";
 import type { Database } from "@/lib/supabase/database.types";
+import { money } from "@/lib/budget";
 import { SignOut } from "../auth/forms";
 import { CreateForm } from "./create-form";
 
 type Summary =
   Database["public"]["Functions"]["household_month"]["Returns"][number];
-const dollars = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  maximumFractionDigits: 0,
-});
-function money(cents: string) {
-  return (
-    dollars.format(BigInt(cents) / 100n) +
-    "." +
-    cents.padStart(2, "0").slice(-2)
-  );
-}
 const householdUrl = (id: string) => "/households?household=" + id;
 
 function MonthlyTotals({
@@ -70,14 +59,24 @@ function MonthlyTotals({
               : "The owner hasn’t set category limits for this month."}
           </p>
         )}
-        <Button asChild className="mt-5 h-11 rounded-xl">
-          <Link
-            href={`/budget?household=${householdId}&month=${summary.month_start.slice(0, 7)}`}
-            prefetch={false}
-          >
-            {owner ? "Manage limits" : "View limits"}
-          </Link>
-        </Button>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <Button asChild className="h-11 rounded-xl">
+            <Link
+              href={`/expenses?household=${householdId}&month=${summary.month_start.slice(0, 7)}`}
+              prefetch={false}
+            >
+              View expenses
+            </Link>
+          </Button>
+          <Button asChild variant="outline" className="h-11 rounded-xl">
+            <Link
+              href={`/budget?household=${householdId}&month=${summary.month_start.slice(0, 7)}`}
+              prefetch={false}
+            >
+              {owner ? "Manage limits" : "View limits"}
+            </Link>
+          </Button>
+        </div>
       </div>
     </section>
   );

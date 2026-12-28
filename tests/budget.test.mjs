@@ -6,6 +6,9 @@ import {
   parseLimit,
   adjacentMonth,
   isMonth,
+  isPurchaseDate,
+  householdToday,
+  money,
 } from "../src/lib/budget.ts";
 
 test("exact cents with optional decimal places", () => {
@@ -67,4 +70,27 @@ test("calendar months use exact year-month keys and cross year boundaries", () =
   ]) {
     assert.equal(isMonth(month), false);
   }
+});
+
+test("purchase dates use the household calendar and reject rollover", () => {
+  const now = new Date("2024-02-29T11:30:00Z");
+  assert.equal(householdToday("Pacific/Kiritimati", now), "2024-03-01");
+  assert.equal(householdToday("America/New_York", now), "2024-02-29");
+  assert.equal(isPurchaseDate("2024-02-29"), true);
+  for (const date of [
+    "2024-02-30",
+    "2023-02-29",
+    "2024-13-01",
+    "0000-01-01",
+    "today",
+    null,
+  ])
+    assert.equal(isPurchaseDate(date), false);
+});
+
+test("signed monthly balances preserve exact cents", () => {
+  assert.equal(money("0"), "$0.00");
+  assert.equal(money("-1"), "-$0.01");
+  assert.equal(money("67495"), "$674.95");
+  assert.equal(money("-9007199254740993"), "-$90,071,992,547,409.93");
 });

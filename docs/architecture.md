@@ -55,6 +55,20 @@ upserts one row using the household, month start and category as its key.
 The existing owner policy applies to both inserts and updates. Only a confirmed
 save refreshes the budget and household summary.
 
+## Private expenses
+
+The protected /expenses page reads one household and month under RLS.
+It orders purchases by descending date and ascending UUID, fetching one
+extra row to detect the next page of 25. Only owners and creators see edit
+controls. The signed balance uses exact cent strings from monthly_totals.
+
+The editor keeps its draft and creation UUID in memory. A same-origin JSON
+POST to /expenses/write verifies the session, validates input and invokes
+the appropriate database function. Only a confirmed response navigates to
+a fresh ledger for the saved month. An interrupted request leaves the draft
+open for retry. A version conflict requires a reload. Deletion requires a
+separate confirmation in the editor.
+
 ## Monthly read and write path
 
 1. Verify the session. Resolve household membership on every request.

@@ -73,3 +73,12 @@ expected version in the write itself and still run under row-level security.
 Compute signed monthly and category balances in PostgreSQL before pagination.
 Keep the existing current-month API compatible. Exercise migrations in PGlite
 and verify the local Supabase stack and generated types before T009.
+
+### T009 private expense screens
+
+Render a protected monthly ledger with paged details and the T008 monthly
+aggregate. Use a same-origin JSON POST handler for versioned writes with
+the caller’s verified Supabase session. Keep drafts in memory and reuse
+the creation UUID after network errors. Navigate to the purchase month
+after confirmation. Test two users, competing edits, a lost response,
+deletion and reloaded balances with local Supabase and Chromium.

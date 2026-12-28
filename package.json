@@ -22,7 +22,8 @@
     "test:auth": "python3 tests/auth/session.py",
     "test:households": "python3 -B tests/auth/households.py",
     "test:budget": "python3 -B tests/auth/budget.py",
-    "test:ledger": "node tests/auth/ledger.mjs"
+    "test:ledger": "node tests/auth/ledger.mjs",
+    "test:expenses": "python3 -B tests/auth/expenses.py"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^6.0.0",

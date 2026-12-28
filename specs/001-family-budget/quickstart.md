@@ -34,3 +34,11 @@ Exactly one competing edit should succeed. A stale deletion must fail,
 and deleting the current version should restore zero spending. Run
 `npm test` for leap days, household time zones, moves between months,
 access revocation and totals over 1,001 purchases.
+
+For T009 run `npm run test:expenses` against local Supabase and the local
+Next.js server. Check that a lost response and retry leave one $25.05
+purchase in April. Move it to May and change it to $26. Reload both months
+to verify $700 and −$26 remaining respectively. Check the stale edit in
+another tab, cancel deletion, then confirm deletion and verify $0 in May.
+The test also checks direct write requests, owner and member controls,
+keyboard entry at 320px and a balance spanning two pages.

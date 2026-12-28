@@ -135,3 +135,17 @@ conversion, offline writes, personal hidden entries and automated advice are def
 - Check households, owners, creators, other members and former members under
   row-level security. Return no private data for an inaccessible household.
   Expense entry screens, confirmation and retry controls belong to T009.
+
+## US3 private expense screens (T009)
+
+- Open expenses from the selected household or budget. Keep the household
+  and selected month visible. Use the household calendar for today. Show
+  newest purchases first with a stable order and whole-month balances.
+- Require a payee, category, valid date and positive USD amount. Preserve
+  the draft after failure. Retrying after a lost response must create only
+  one row. A stale change requires reloading before another edit.
+- Owners may change any purchase. Members may change only their own. Confirm
+  deletion and allow cancellation. Deny strangers without disclosing data.
+- Verify April’s $674.95 remaining, move the purchase to May, verify April’s
+  $700 and May’s −$26 after reload, then delete and confirm May returns to $0.
+  Check keyboard controls and 320px layout. Filters remain part of T011.
