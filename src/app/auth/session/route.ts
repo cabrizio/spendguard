@@ -1,0 +1,51 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { isConfigured } from "@/lib/supabase/config";
+import { routeClient } from "@/lib/supabase/server";
+
+function failure(status: number) {
+  return new NextResponse(null, {
+    status,
+    headers: { "Cache-Control": "private, no-store" },
+  });
+}
+
+export async function POST(request: NextRequest) {
+  const origin = request.headers.get("origin");
+  if (
+    origin !==
+    request.nextUrl.protocol + "//" + request.headers.get("host")
+  ) {
+    return failure(403);
+  }
+  if (!request.headers.get("content-type")?.startsWith("application/json"))
+    return failure(415);
+  if (!isConfigured()) return failure(503);
+
+  const body = await request.json().catch(() => null);
+  const action = body?.action;
+  const email = typeof body?.email === "string" ? body.email.trim() : "";
+  if (action !== "sign-out" && action !== "send") return failure(400);
+  if (
+    action !== "sign-out" &&
+    (email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
+  )
+    return failure(400);
+  const response = new NextResponse(null, { status: 204 });
+  try {
+    const { auth } = routeClient(request, response);
+    if (action === "sign-out") {
+      const { error } = await auth.signOut({ scope: "local" });
+      return error ? failure(503) : response;
+    }
+    const { error } = await auth.signInWithOtp({
+      email,
+      options: { emailRedirectTo: origin + "/auth/callback" },
+    });
+    if (error && (error.status === 429 || !error.status || error.status >= 500))
+      return failure(503);
+    // Keep account-specific provider responses indistinguishable.
+    return response;
+  } catch {
+    return failure(503);
+  }
+}

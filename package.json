@@ -17,7 +17,9 @@
     "db:stop": "supabase stop",
     "spec:check": "SPECIFY_FEATURE_DIRECTORY=specs/001-family-budget .specify/scripts/bash/check-prerequisites.sh --require-spec --require-tasks --include-tasks --json",
     "db:cloud": "bash scripts/start-cloud.sh",
-    "db:check": "node scripts/check-supabase.mjs"
+    "db:check": "node scripts/check-supabase.mjs",
+    "dev:local": "node scripts/dev-local.mjs",
+    "test:auth": "python3 tests/auth/session.py"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^6.0.0",

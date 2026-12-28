@@ -12,5 +12,7 @@ with test roles, apply the migrations in order and discard it after the run.
 4. For local Supabase follow the [README](../../README.md). Run `npm run db:check`
    to verify Auth and the database. The sample UI stays isolated.
 
-For private feature work also exercise the scenario for the relevant story in
-[spec.md](spec.md). The demo does not cover live authentication or persistence.
+For T005, stop the demo server and use `npm run dev:local` with Supabase
+running. In a second terminal run `npm run test:auth`. Expect private navigation
+to require email verification, login to survive reload, and sign-out to revoke
+access in that browser. See [spec.md](spec.md) for all acceptance scenarios.

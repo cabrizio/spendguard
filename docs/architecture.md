@@ -6,31 +6,33 @@ The application is a single Next.js App Router deployment with a Supabase projec
 per environment. This keeps authorization close to the data and avoids maintaining
 a separate API server. The initial route is a static sample with interactive React
 state. It never authenticates, stores personal information or calls Supabase.
-The database migration and client factories are scaffolding for the private flow.
+The separate /auth flow opens /households, a private, read-only list.
 
 ```mermaid
 flowchart LR
   A[Browser] --> D[Sample dashboard in memory]
-  A -->|Planned private pages| N[Next.js server]
+  A -->|Private pages| N[Next.js server]
   N -->|User session| S[Supabase Auth]
   N -->|User JWT| R[PostgREST]
   R --> P[(Postgres with RLS)]
 ```
 
-- **UI.** Server components own future authenticated reads. Client components
+- **UI.** Server components own authenticated reads. Client components
   handle forms and filters. Keep Tailwind tokens in src/app/globals.css and
   shadcn components in src/components/ui. Self-host fonts. Keep demo state
   separate from private routes even when configuration or a query fails.
-- **Session.** Use the browser factory for sign-in and the SSR factory for
-  route handlers. Return the response that received the refreshed cookies.
-  Before private routes launch, implement session refresh in Next.js proxy,
-  verify identity with Supabase Auth and mark responses private and uncached.
-  Validate request origins and all mutation inputs. Use only a publishable key
-  plus the caller's session. A hidden button provides no authorization.
+- **Session.** A same-origin JSON POST starts email sign-in or signs out the
+  current browser. Supabase sends a one-time link. The callback exchanges its
+  code using the requesting browser’s PKCE verifier and redirects to a fixed
+  relative path. Exclude callback URLs from logs. Session cookies are HTTP-only,
+  SameSite=Lax and secure on HTTPS. Keep authenticated operations server-side.
+  Next.js proxy refreshes cookies and gates navigation. The household page
+  verifies identity with Auth again and reads with the caller’s session under
+  RLS. Mark private responses uncached. Use a publishable key only.
 - **Data.** The Supabase Data API applies PostgreSQL grants and row-level
   security (RLS) even for direct calls. See the [schema](../specs/001-family-budget/data-model.md).
-  The migration is the source of truth. Regenerate database types when the
-  authenticated data layer is introduced. Use separate projects for local,
+  The migration is the source of truth. Regenerate database types when household
+  creation is implemented. Use separate projects for local,
   staging and production. Keep elevated access out of request handlers.
 - **Operations.** Run migrations against a disposable local stack first, take
   a backup before production changes and use a reviewed forward repair or

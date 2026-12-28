@@ -37,3 +37,11 @@ Recheck permissions after schema changes. Aggregate in PostgreSQL so paging
 does not truncate totals. Do not mix samples into failed queries. Roll out
 additive migrations before dependent UI. Roll back the UI independently and
 repair the schema forward per the architecture recovery plan.
+
+### T005 authentication slice
+
+Use Supabase email links with PKCE for both registration and returning accounts. Deliver
+only to Mailpit locally. Test the public and protected routes, link delivery,
+retry, refresh and logout in Chromium. A same-origin POST handler owns session
+changes. Refresh cookies in proxy and verify the user again on the server
+before querying households through RLS. Keep session responses private.

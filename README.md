@@ -5,8 +5,9 @@ limits, add sample expenses and see what remains. This scaffold uses Next.js
 App Router, TypeScript, Tailwind CSS, shadcn/ui and Supabase.
 
 **Current scope.** The dashboard runs entirely in memory for June 2026.
-Refresh resets all changes. Use synthetic data only. Private sign-in, persistent
-transactions, invitation handling and editable limits are planned MVP work.
+Refresh resets sample changes. With Supabase enabled, email sign-in opens a
+separate, read-only household list. Household creation, invitations, persistent
+transactions and editable limits are planned MVP work.
 
 ## Run locally
 
@@ -51,12 +52,29 @@ Run `npm run db:check` after startup. For an existing local database with pendin
 migrations use `npx supabase migration up --local` after reviewing the SQL.
 Use `npm run db:stop` to stop services and retain local data.
 
-For future integration with private pages, copy .env.example to .env.local
-and set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
-from the local project's client settings. Restart Next.js after changes.
-Both variables are browser-visible. Never place service-role or secret keys
-in them. The factories in src/lib/supabase are available for browser and route
-handler use. Setting these variables does not connect the demo to a database.
+## Test email sign-in
+
+After starting local Supabase, run `npm run dev:local` **instead of** `npm run dev`.
+This passes the local API URL and publishable key to Next.js without writing a
+credentials file. Restart a pre-existing Supabase stack once after updating
+supabase/config.jsonc so the Auth settings take effect.
+
+Use 127.0.0.1 on port 3000 throughout. Choose **Sign in**, enter a synthetic
+email address and open the link from Mailpit on port 54324 in the same browser.
+Local Supabase captures all email. No real inbox or hosted project is needed.
+The sign-in link works once. The sample dashboard remains separate from private data.
+
+Run `npm run test:auth` in another terminal for the new and returning account
+flow. It uses Python 3, Playwright and /usr/bin/chromium in the cloud image.
+Each run creates a synthetic local Auth account and two test messages.
+Use only against the local stack.
+
+For a separate Supabase project, enable email confirmations and allow the exact
+app origin plus /auth/callback as a redirect. Keep the default confirmation
+and magic-link templates. Set NEXT_PUBLIC_SUPABASE_URL and
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env.local before building or starting
+the app. These are public client settings. Never use a privileged key.
+Exclude callback query strings from access logs.
 
 ## UI components and attribution
 

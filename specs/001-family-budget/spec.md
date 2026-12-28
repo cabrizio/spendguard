@@ -71,3 +71,18 @@ category, clear the filter and inspect each purchase date, creator and amount.
 
 Bank connections, transfers, income, recurring items, receipt uploads, currency
 conversion, offline writes, personal hidden entries and automated advice are deferred.
+
+## US1 authentication acceptance criteria (T005)
+
+- Given a new or returning email, request a single-use link and
+  open it in the requesting browser. Show the same instructions for both cases.
+  Keep email and session tokens out of app URLs. An invalid or expired
+  link allows retry.
+- With no verified session, opening /households redirects to /auth. After
+  verification, reload preserves access. Show only authorized household names,
+  or an explicit empty state. A read failure must never display the empty state.
+- Signing out of this browser immediately blocks the next private page request.
+  Reject cross-origin sign-in and sign-out submissions. Keep the public demo
+  independent of the session and usable without Supabase configuration.
+- Household creation and switching belong to T006. Passwords, third-party
+  identity providers and real email delivery from the local stack are excluded.

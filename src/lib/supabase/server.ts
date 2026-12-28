@@ -7,6 +7,11 @@ export function routeClient(request: NextRequest, response: NextResponse) {
   const { url, key } = supabaseConfig();
   response.headers.set("Cache-Control", "private, no-store");
   return createServerClient(url, key, {
+    cookieOptions: {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: request.nextUrl.protocol === "https:",
+    },
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll(cookies, headers) {

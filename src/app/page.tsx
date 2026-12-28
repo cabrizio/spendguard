@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { isConfigured } from "@/lib/supabase/config";
 import {
   ArrowRight,
   CalendarDays,
@@ -97,9 +98,11 @@ export default function Dashboard() {
               Demo
             </span>
             <span className="hidden sm:inline">Maple household</span>
-            <span className="grid size-9 place-items-center rounded-full bg-[#f7dfb4] text-[#704824]">
-              M
-            </span>
+            {isConfigured() && (
+              <Button asChild size="sm" variant="outline">
+                <a href="/auth">Sign in</a>
+              </Button>
+            )}
           </div>
         </div>
       </header>
