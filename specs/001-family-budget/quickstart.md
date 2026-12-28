@@ -27,3 +27,10 @@ owner can save zero, that invalid amounts leave the confirmed total intact,
 and that changing April transport from $100 to $120 moves the April total
 from $700 to $720 without changing March. The second account starts without
 access and gains read-only access through a local test membership.
+
+For T008 apply pending migrations and run `npm run test:ledger` against
+local Supabase. Two identical creates should return the same purchase.
+Exactly one competing edit should succeed. A stale deletion must fail,
+and deleting the current version should restore zero spending. Run
+`npm test` for leap days, household time zones, moves between months,
+access revocation and totals over 1,001 purchases.

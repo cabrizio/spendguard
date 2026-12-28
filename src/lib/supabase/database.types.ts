@@ -49,6 +49,7 @@ export type Database = {
           id: string;
           payee: string;
           spent_on: string;
+          version: number;
         };
         ComputedFields: never;
         Insert: {
@@ -60,6 +61,7 @@ export type Database = {
           id?: string;
           payee: string;
           spent_on: string;
+          version?: number;
         };
         Update: {
           amount_cents?: number;
@@ -70,6 +72,7 @@ export type Database = {
           id?: string;
           payee?: string;
           spent_on?: string;
+          version?: number;
         };
         Relationships: [
           {
@@ -138,6 +141,37 @@ export type Database = {
       };
     };
     Functions: {
+      create_expense: {
+        Args: {
+          cents: number;
+          expense_category: Database["public"]["Enums"]["budget_category"];
+          expense_id: string;
+          merchant: string;
+          purchase_date: string;
+          target: string;
+        };
+        Returns: {
+          amount_cents: number;
+          category: Database["public"]["Enums"]["budget_category"];
+          created_at: string;
+          created_by: string;
+          household_id: string;
+          id: string;
+          payee: string;
+          spent_on: string;
+          version: number;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "expenses";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
+      };
+      delete_expense: {
+        Args: { expected_version: number; expense_id: string; target: string };
+        Returns: undefined;
+      };
       household_month: {
         Args: { target: string };
         Returns: {
@@ -146,6 +180,54 @@ export type Database = {
           planned_cents: string;
           spent_cents: string;
         }[];
+      };
+      monthly_category_totals: {
+        Args: { period_start: string; target: string };
+        Returns: {
+          category: Database["public"]["Enums"]["budget_category"];
+          has_limit: boolean;
+          planned_cents: string;
+          remaining_cents: string;
+          spent_cents: string;
+        }[];
+      };
+      monthly_totals: {
+        Args: { period_start: string; target: string };
+        Returns: {
+          has_limits: boolean;
+          month_start: string;
+          planned_cents: string;
+          remaining_cents: string;
+          spent_cents: string;
+        }[];
+      };
+      update_expense: {
+        Args: {
+          cents: number;
+          expected_version: number;
+          expense_category: Database["public"]["Enums"]["budget_category"];
+          expense_id: string;
+          merchant: string;
+          purchase_date: string;
+          target: string;
+        };
+        Returns: {
+          amount_cents: number;
+          category: Database["public"]["Enums"]["budget_category"];
+          created_at: string;
+          created_by: string;
+          household_id: string;
+          id: string;
+          payee: string;
+          spent_on: string;
+          version: number;
+        };
+        SetofOptions: {
+          from: "*";
+          to: "expenses";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
       };
     };
     Enums: {

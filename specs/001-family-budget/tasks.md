@@ -15,7 +15,7 @@
 
 ## Ledger and sharing
 
-- [ ] T008 [US3] Add date validation, version checks and monthly totals in supabase/migrations. Test leap years, duplicate IDs and stale writes.
+- [x] T008 [US3] Add date validation, version checks and monthly totals in supabase/migrations. Test leap years, duplicate IDs and stale writes.
 - [ ] T009 [US3] Implement private purchase entry, edits, confirmed deletion and retry in src/app/expenses. Verify monthly balances after reload.
 - [ ] T010 [US4] Test redemption races, revocation and expiry before adding invitation operations in supabase/migrations and src/app/invitations.
 - [ ] T011 [US5] Add category filters and overrun text to src/app/budget. Test zero limits and paginated totals.

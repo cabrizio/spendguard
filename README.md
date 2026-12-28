@@ -7,8 +7,8 @@ App Router, TypeScript, Tailwind CSS, shadcn/ui and Supabase.
 **Current scope.** The dashboard runs entirely in memory for June 2026.
 Refresh resets sample changes. With Supabase enabled, sign in to create
 households, switch between them and plan monthly category limits. Households
-and limits persist across reloads. Invitations and private transaction entry
-are planned MVP work.
+and limits persist across reloads. The database supports private purchases
+and monthly balances. The purchase forms (T009) and invitations are upcoming.
 
 ## Run locally
 
@@ -115,6 +115,26 @@ carry over to the next month.
 Run `npm run test:budget` with local Supabase and `npm run dev:local` running.
 The test uses Chromium and two synthetic accounts. It adds one membership
 directly to the local Docker database to verify read-only access.
+
+## Expense ledger (T008)
+
+For an existing local stack, review
+[the ledger migration](supabase/migrations/20261228000300_expense_ledger.sql)
+and run `npx supabase migration up --local`. The migration creates a restricted
+PostgreSQL role for version-checked edits and deletions. Existing purchases
+start at version 1.
+
+Use `create_expense` with a stable UUID for retries. Purchase dates cannot
+exceed today in the household’s time zone. Pass the last known version to
+`update_expense` or `delete_expense` and reload on HTTP 409. Direct updates and
+deletes are disabled for signed-in users. For a household and the first day
+of a month, `monthly_totals` and `monthly_category_totals` return planned,
+spent and remaining cents as decimal strings, including negative balances.
+
+Run `npm run test:ledger` with local Supabase running. It creates a synthetic
+account and household, races identical submissions and conflicting edits
+through the Data API, then checks deletion and balances. The account and
+empty household remain local. This test runs without a Next.js server.
 
 ## UI components and attribution
 

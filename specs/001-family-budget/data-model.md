@@ -5,7 +5,7 @@
 | households | UUID, owner_id → auth.users | One owner, name, IANA time zone, USD implicit |
 | household_members | household_id + user_id → auth.users | Additional adults only, unique per household |
 | budgets | household_id + month + category | First day of month, limit_cents from 0 to 999999999 |
-| expenses | UUID, household_id, created_by → auth.users | Calendar date, payee, category, positive amount_cents, creation timestamp |
+| expenses | UUID, household_id, created_by → auth.users | Calendar date, payee, category, positive amount_cents, creation timestamp, version |
 
 All household foreign keys cascade on household deletion. App roles cannot
 delete a household. Removing membership leaves expense attribution intact.
@@ -28,5 +28,12 @@ A trigger uses the same catalog for inserts and edits. The household_month
 function returns one visible household’s local month start, cent totals as
 decimal strings and whether any limits exist. It returns no rows for strangers.
 
-Before release add future-date checks, versioned updates and owner-managed
-invites (pending → consumed, revoked or expired) via restricted operations.
+An expense starts at version 1. Its purchase date must be finite and no later
+than today in the household’s time zone. Updates require the current version
+and increment it atomically. Deletion also requires the current version.
+For a first-of-month date, monthly_category_totals includes all five categories.
+A missing limit contributes zero and has_limit is false. monthly_totals sums
+the same rows, preserving negative balances and returning exact cent strings.
+
+Before release add owner-managed invites (pending → consumed, revoked or
+expired) via restricted operations.

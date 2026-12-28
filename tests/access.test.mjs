@@ -1,29 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFile, readdir } from "node:fs/promises";
-import { PGlite } from "@electric-sql/pglite";
+import { testDatabase } from "./database.mjs";
 
 test("family budget policies", async (t) => {
-  const db = new PGlite();
-  t.after(() => db.close());
-  // Minimal Supabase auth contract for a fresh PostgreSQL instance.
-  await db.exec(`
-    create role anon;
-    create role authenticated;
-    create schema auth;
-    create table auth.users(id uuid primary key);
-    create function auth.uid() returns uuid language sql stable as $$
-      select current_setting('request.jwt.claim.sub', true)::uuid
-    $$;
-    grant usage on schema auth to authenticated;
-  `);
-  const root = new URL("../supabase/migrations/", import.meta.url);
-  for (const file of (await readdir(root))
-    .filter((f) => f.endsWith(".sql"))
-    .sort()) {
-    await db.exec(await readFile(new URL(file, root), "utf8"));
-  }
-
+  const db = await testDatabase(t);
   const [owner, member, stranger, home] = Array.from({ length: 4 }, () =>
     crypto.randomUUID(),
   );
@@ -65,15 +45,24 @@ test("family budget policies", async (t) => {
       assert.equal((await db.query("select * from budgets")).rows.length, 1);
       assert.equal((await db.query("delete from budgets")).affectedRows, 0);
       await spend(100);
-      assert.equal(
-        (await db.query("update expenses set amount_cents=500")).affectedRows,
-        1,
+      const mine = (await expenses()).find((row) => row.created_by === member);
+      const theirs = (await expenses()).find((row) => row.created_by === owner);
+      const edit = (id) =>
+        db.query(
+          "select version from update_expense($1,$2,1,'2024-02-29','Groceries','Market',500)",
+          [home, id],
+        );
+      await assert.rejects(edit(theirs.id), { code: "PT409" });
+      await assert.rejects(
+        db.query("select delete_expense($1,$2,1)", [home, theirs.id]),
+        { code: "PT409" },
       );
+      assert.equal((await edit(mine.id)).rows[0].version, 2);
       await assert.rejects(
         db.query("update expenses set created_by=$1", [owner]),
         /permission denied/,
       );
-      assert.equal((await db.query("delete from expenses")).affectedRows, 1);
+      await db.query("select delete_expense($1,$2,2)", [home, mine.id]);
       assert.equal((await expenses())[0].amount_cents, 2505);
     },
   );
@@ -95,7 +84,7 @@ test("family budget policies", async (t) => {
       /permission denied/,
     );
     await assert.rejects(spend(100), /row-level security/);
-    assert.equal((await db.query("delete from expenses")).affectedRows, 0);
+    await assert.rejects(db.query("delete from expenses"), { code: "42501" });
   });
   await t.test("limits are scoped by month, household and owner", async () => {
     await signIn(owner);
@@ -160,9 +149,10 @@ test("family budget policies", async (t) => {
         db.query("update budgets set month='2024-02-02'"),
         /check constraint/,
       );
-      assert.equal(
-        (await db.query("update expenses set amount_cents=125")).affectedRows,
-        1,
+      const [original] = await expenses();
+      await db.query(
+        "select update_expense($1,$2,1,'2024-02-29','Groceries','Market',125)",
+        [home, original.id],
       );
     },
   );
@@ -228,7 +218,7 @@ test("family budget policies", async (t) => {
       await db.query(
         `insert into expenses(household_id,spent_on,payee,category,amount_cents)
       select $1, d, 'Market', 'Groceries', 2505 from unnest(array[
-        $2::date - 1, $2::date, ($2::date + interval '1 month')::date
+        $2::date - 1, $2::date
       ]) as dates(d)`,
         [second.id, month_start],
       );

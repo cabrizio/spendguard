@@ -55,22 +55,29 @@ upserts one row using the household, month start and category as its key.
 The existing owner policy applies to both inserts and updates. Only a confirmed
 save refreshes the budget and household summary.
 
-## Planned monthly read and write path
+## Monthly read and write path
 
 1. Verify the session. Resolve household membership on every request.
    Return a generic unavailable response for unknown or inaccessible IDs.
 2. Select the local calendar month in the household's IANA time zone. Use
-   date-only bounds [month start, next month start). Fetch all category totals
-   with an invoker-rights aggregate independent of paginated detail results.
+   date-only bounds [month start, next month start). The invoker-rights
+   functions `monthly_category_totals` and `monthly_totals` aggregate all
+   visible purchases independently of detail pagination. `household_month`
+   calls the same aggregate for the current month.
    Order details by date descending and ID for stable pagination.
 3. Accept decimal strings and convert to integer cents without multiplication of
    decimal floats. Use bigint sums and serialize as strings if unsafe in JS.
    Display currency with Intl. Clamp progress bars only. Preserve negative balances.
-4. Insert with a stable client-generated UUID. On duplicate compare the
-   authorized stored record with the intended payload before reporting success.
-   Use an atomic version check for edits. Show conflict or retry states, then
-   refetch affected months after confirmation. A timeout does not imply failure.
-5. For invitations, add a restricted transaction that checks owner, verified
+4. Call `create_expense` with a stable UUID. A retry succeeds only for the
+   creator’s matching, unedited row. The database trims payees and checks
+   dates against the household calendar on inserts and edits.
+5. Call `update_expense` or `delete_expense` with the last known version.
+   Each function checks the version in the write statement. Its non-login
+   owner inherits authenticated RLS policies and uses the caller’s JWT.
+   Direct updates and deletes are revoked from authenticated users. A missing,
+   inaccessible or stale row returns the same HTTP 409. Reload before editing
+   again. Refetch affected months after confirmation.
+6. For invitations, add a restricted transaction that checks owner, verified
    recipient, expiry, revocation and single use. Store only a token digest.
    Commit membership and consumption together. Test concurrent redemption.
    Until that work lands, application roles have no membership write grants.

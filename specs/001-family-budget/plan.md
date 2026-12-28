@@ -64,3 +64,12 @@ server action, validate the period, enum and USD input, then upsert a single
 row by its composite key. Refresh the budget and household summary on success.
 Test parsing and year rollover, direct database role restrictions, and real
 owner and member sessions against the local stack.
+
+### T008 database ledger
+
+Validate dates at write time against the household calendar. Use a stable
+creation ID for retries. Restrict changes to functions that compare the
+expected version in the write itself and still run under row-level security.
+Compute signed monthly and category balances in PostgreSQL before pagination.
+Keep the existing current-month API compatible. Exercise migrations in PGlite
+and verify the local Supabase stack and generated types before T009.

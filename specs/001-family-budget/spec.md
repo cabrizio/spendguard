@@ -118,3 +118,20 @@ conversion, offline writes, personal hidden entries and automated advice are def
   nonowners and deny access to strangers and former members. Never expose a
   previous household's totals on an unavailable selection.
 - Removing limits, copying a previous month and expense entry are outside T007.
+
+## US3 ledger acceptance criteria (T008)
+
+- Accept February 29 in a leap year. Reject invalid dates and purchases after
+  today in the household’s time zone, including edits. Trim payees and reject
+  blank values. Store integer cents.
+- Repeating the same creation UUID and details as the same creator returns
+  the existing purchase once. Conflicting reuse must never overwrite it.
+- A new purchase starts at version 1. Two edits based on the same version
+  cannot both succeed. Require a matching version for deletion too. A stale
+  request must leave the ledger unchanged and tell the client to reload.
+- For April 2024, verify $700 planned minus $25.05 spent leaves $674.95.
+  Moving the expense to May restores April’s $700. With no May limits, a
+  corrected $26 purchase leaves −$26 until deleted. Include unset categories.
+- Check households, owners, creators, other members and former members under
+  row-level security. Return no private data for an inaccessible household.
+  Expense entry screens, confirmation and retry controls belong to T009.
