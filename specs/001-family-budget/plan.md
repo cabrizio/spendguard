@@ -1,0 +1,39 @@
+# Implementation plan · 001-family-budget
+
+[Specification](spec.md) · [Architecture](../../docs/architecture.md) · [Model](data-model.md) · [Tasks](tasks.md)
+
+Deliver a browser-first shared budget in independently testable slices. The
+current deliverable is the scaffold. Use Node 24, Next.js App Router, strict
+TypeScript, Tailwind 4, shadcn/ui and Supabase Auth and PostgreSQL. Reuse the
+single application and database until scale requires otherwise.
+
+## Constitution check
+
+- Privacy — restrict every table with grants and RLS. Test access as anonymous,
+  owner, member, former member and stranger. Verify real sessions before release.
+- Balances — parse integer cents, test rounding rejection and overspending.
+  Add date and retry cases with the persistent ledger.
+- Control — distinguish the disposable demo. Require confirmation and conflict
+  handling before adding private edits.
+- Accessibility — keyboard, focus, text alternatives and 320px checks for each flow.
+- Traceability — link each implementation task to a story and an acceptance check.
+  No exceptions proposed.
+
+## Delivery sequence
+
+1. Scaffold the app and policy tests. Run npm run check and the manual demo
+   check in the [quickstart](quickstart.md).
+2. US1 establishes identity and tenancy. Use two local accounts to test
+   direct Data API access before funding any category.
+3. US2 and US3 implement the monthly plan and ledger. Test the $700 example,
+   conflicting edits, duplicate retries and month boundaries on seeded data.
+4. US4 adds invitation transactions and removal. Include concurrency tests.
+5. US5 adds filtering and overrun feedback. Exercise the success criteria
+   with representative users before release. Track results alongside the spec.
+
+## Risks and rollback
+
+Recheck permissions after schema changes. Aggregate in PostgreSQL so paging
+does not truncate totals. Do not mix samples into failed queries. Roll out
+additive migrations before dependent UI. Roll back the UI independently and
+repair the schema forward per the architecture recovery plan.

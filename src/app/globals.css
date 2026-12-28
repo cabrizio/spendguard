@@ -1,0 +1,42 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@theme inline {
+  --font-sans: "DM Sans Variable", sans-serif;
+  --color-background: #f6f7f3;
+  --color-foreground: #192f29;
+  --color-primary: #12644e;
+  --color-primary-foreground: white;
+  --color-muted-foreground: #576b65;
+  --color-border: #e2e7df;
+  --color-ring: #167965;
+  --color-secondary: #e1f3ea;
+  --color-secondary-foreground: #164a3e;
+  --color-accent: #e9f4ed;
+  --color-accent-foreground: #153a31;
+  --color-input: #c9d6d0;
+  --color-destructive: #a53d28;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased tabular-nums;
+  }
+  button,
+  select {
+    cursor: pointer;
+  }
+  input,
+  select {
+    @apply block w-full rounded-lg border border-input p-2.5 mt-1 text-base font-normal;
+  }
+  dialog {
+    @apply m-auto w-[min(92vw,26rem)] rounded-3xl p-6 text-foreground;
+  }
+  dialog::backdrop {
+    background: #10251d66;
+  }
+}

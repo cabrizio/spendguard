@@ -1,0 +1,73 @@
+# Family budget MVP
+
+**Status** Proposed product baseline · **Feature** 001-family-budget
+
+A parent or partner wants to know how much the household can still spend this
+month and record a purchase once so everyone sees the same result.
+
+## User stories and acceptance scenarios
+
+### US1 · P1 · Create a private household
+After verifying an email address, Sam creates Maple with a name and a time zone.
+Sam becomes owner and sees an empty current month with zero spent and a prompt
+to set limits. Signing out hides all records. A stranger who knows Maple's ID
+cannot list, read or change its records. A failed sign-in offers a retry without
+revealing whether an email is registered.
+
+### US2 · P1 · Plan the month
+Sam sets April limits of $600 for groceries and $100 for transport. The total
+is $700. Changing transport to $120 makes it $720 and leaves March unchanged.
+An empty amount, a negative value or 1.234 is rejected inline. Zero is valid.
+An unset category contributes zero and still permits spending.
+
+### US3 · P1 · Record and review purchases
+Given April's $700 plan, Sam records $25.05 for groceries on April 30. Remaining
+is $674.95. Retrying the same submission creates one record. Editing it to $26
+on May 1 restores April to $700 and increases May spending by $26. A confirmed
+deletion reverses the charge. Cancel leaves it intact. On network failure, keep
+the draft, mark it unsaved and offer retry. Never present an error as an empty list.
+
+### US4 · P1 · Share safely
+Sam invites Alex by email. Only the matching verified account can redeem the
+single-use link within 48 hours. A second redemption, revoked link or expired
+link fails without disclosing records. Alex can read budgets and record purchases
+but cannot set limits, invite or remove anyone. Alex can correct only Alex's own
+entries. Sam can correct all entries. After removal, Alex's next request is denied
+and earlier purchases remain in the household ledger.
+
+### US5 · P2 · Find overspending
+When April groceries reach $610 of $600, show “$10 over” even if the household
+has funds left. At $710 spent against $700 show “$10 over” for the household.
+At zero limit never divide by zero. A member can filter the month's entries by
+category, clear the filter and inspect each purchase date, creator and amount.
+
+## Functional requirements
+
+- FR01 (US1, US4) Authenticate by email, select one authorized household at a
+  time, support multiple memberships and enforce the role matrix above on every request.
+- FR02 (US2) Store one owner-editable limit per household, category and calendar
+  month. Use USD for v1. Categories are Housing, Groceries, Transport, Leisure and Other.
+  No carryover. Use the household time zone to choose today's date.
+- FR03 (US3) Require category, trimmed payee (1–80 characters), date and a positive
+  USD amount. Both limits and purchases are capped at $9,999,999.99 per value.
+  Reject future purchase dates. A stale edit must trigger reload before overwrite.
+- FR04 (US3, US5) Compute remaining as total limits minus all purchases in the
+  selected month. Order newest dates first with stable ties. Refresh after a save
+  and on reopening. No automatic realtime sync required.
+- FR05 (US1–5) Provide loading, empty, denied and retry states. Separate the
+  disposable demo from authenticated data. Never send finance data to analytics.
+
+## Success criteria
+
+1. Two test households with overlapping category names show zero cross-household
+   records across all CRUD operations, including after revocation.
+2. All worked balances match to the cent after reload, duplicate submissions and
+   month changes, including leap day and the last day of the year.
+3. At least four of five first-time testers can record a purchase and find the
+   balance in under 60 seconds without guidance. Repeat core actions by keyboard
+   and at 320px with no horizontal scrolling.
+
+## Exclusions
+
+Bank connections, transfers, income, recurring items, receipt uploads, currency
+conversion, offline writes, personal hidden entries and automated advice are deferred.
