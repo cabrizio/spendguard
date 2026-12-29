@@ -82,14 +82,17 @@ Next month's forecast uses expected salary and average spending over the
 last three complete calendar months. The [clarifications](specs/002-household-cash-flow/spec.md#clarifications)
 supersede the initial forecast assumptions in the [requirements review](specs/002-household-cash-flow/checklists/requirements.md).
 See the [implementation plan](specs/002-household-cash-flow/plan.md),
+[task list](specs/002-household-cash-flow/tasks.md),
 [data model](specs/002-household-cash-flow/data-model.md) and
 [validation guide](specs/002-household-cash-flow/quickstart.md).
-These features have not shipped.
+The first milestone runs through 002 T024 and covers manual income and
+monthly statements. These features have not shipped.
 
 GitHub Spec Kit 1.5.1 is initialized with Codex skills in .agents/skills and
 Bash scripts in .specify. Install the matching CLI with
 `uv tool install specify-cli==1.5.1` if needed. No reinitialization is required.
 Use `npm run spec:check` to select and validate the MVP artifacts locally.
+For 002, use the [feature-specific check](specs/002-household-cash-flow/quickstart.md#check-the-plan-now).
 To work on feature 002, set `export SPECIFY_FEATURE_DIRECTORY=specs/002-household-cash-flow`
 in your shell before running Spec Kit. Use `unset SPECIFY_FEATURE_DIRECTORY`
 to clear the override.

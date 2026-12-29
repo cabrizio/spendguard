@@ -49,7 +49,7 @@ disposable local database before release.
 - Phase 0 — [Research and alternatives](research.md)
 - Phase 1 — [Data model](data-model.md), [account interface](contracts/account.md),
   [PDF review](contracts/pdf-review.md) and [validation guide](quickstart.md)
-- Next phase — generate `tasks.md` with `$speckit-tasks`. The MVP's
+- Phase 2 — [Implementation tasks](tasks.md). The MVP's
   [task list](../001-family-budget/tasks.md) and release status remain separate.
 
 ### Source Code (repository root)

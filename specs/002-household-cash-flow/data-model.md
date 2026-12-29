@@ -12,13 +12,13 @@ a membership preserves that person's confirmed entries and attribution.
 
 | Record | Key and fields | Invariants |
 | --- | --- | --- |
-| `account_openings` | Household primary key, `effective_on`, signed `amount_cents`, `version` | Optional. One owner-controlled starting point through local today. Explicit zero differs from absent. |
-| `income_payments` | UUID primary key, household, `received_on`, `kind`, `amount_cents`, optional `description`, `created_by`, `created_at`, `save_order`, `version` | Salary or extra. Positive amount received through local today. Trim description to null if empty, reject over 80 characters. |
-| `expenses` | Existing fields plus immutable `save_order` | Preserve existing defaults, positive amount, category, payee, versions, creator rules and budget queries. |
-| `salary_expectations` | Household + first day of month, `amount_cents`, `version` | Owner-maintained monthly total, zero allowed. Absence means unknown. No posted income side effect. |
-| `cash_state` | Household primary key, bigint `last_order` and `revision` | Shared ordering counter and change signal. Default both to zero. No stored financial total. |
-| `private.cash_requests` | Household + actor + request UUID, normalized command digest, operation, result ID/version or import counts | Successful new commands only. Bind to the verified actor. Never store original request bodies. |
-| `private.import_sources` | Household + source token, original entry kind and UUID | Unique claim for a confirmed source row. Keep its nonfinancial marker through edits and deletion so replay cannot resurrect a purchase. |
+| `account_openings` | Primary key `household_id`, `effective_on`, signed `amount_cents`, `version` | Optional. One owner-controlled starting point through local today. Explicit zero differs from absent. |
+| `income_payments` | UUID primary key `id`, `household_id`, `received_on`, `kind`, `amount_cents`, optional `description`, `created_by`, `created_at`, `save_order`, `version` | Salary or extra. Positive amount received through local today. Trim description to null if empty, reject over 80 characters. |
+| `expenses` | Existing `id`, `household_id`, `spent_on`, `category`, `payee`, `amount_cents`, `created_by`, `created_at`, `version` plus immutable `save_order` | Preserve [MVP expense rules](../001-family-budget/data-model.md), defaults, creator rules and budget queries. |
+| `salary_expectations` | Primary key `household_id` + `month` (first day), `amount_cents`, `version` | Owner-maintained nonnegative monthly total, zero allowed. Absence means unknown. No posted income side effect. |
+| `cash_state` | Primary key `household_id`, bigint `last_order` and `revision` | Shared ordering counter and change signal. Default both to zero. No stored financial total. |
+| `private.cash_requests` | Primary key `household_id` + `actor_id` + `request_id`, `command_digest`, `operation`, `result` | Successful commands only. Bind the normalized digest to the verified actor and request UUID. Store only the affected key and version or import counts in the result. Never store original request bodies. |
+| `private.import_sources` | Primary key `household_id` + `source_token`, original `entry_kind` and `entry_id` | Unique claim for a confirmed source row with its ledger kind and UUID. Keep its nonfinancial marker through edits and deletion so replay cannot resurrect a purchase. |
 
 Index payments by household, received date and save order. Keep the existing
 expense index for reverse date paging. Add household, date and save order for

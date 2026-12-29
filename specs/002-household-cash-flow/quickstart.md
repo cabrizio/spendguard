@@ -9,10 +9,10 @@ The existing `npm run spec:check` selects feature 001 and requires its tasks.
 
 ```sh
 SPECIFY_FEATURE_DIRECTORY=specs/002-household-cash-flow \
-  .specify/scripts/bash/check-prerequisites.sh --require-spec --json
+  .specify/scripts/bash/check-prerequisites.sh --require-spec --require-tasks --include-tasks --json
 ```
 
-Expect the 002 directory plus research, data model, contracts and quickstart.
+Expect the 002 directory plus research, data model, contracts, quickstart and [tasks](tasks.md).
 The scenarios below are for the implemented feature. The new screens, fixtures
 and tests are still planned.
 
