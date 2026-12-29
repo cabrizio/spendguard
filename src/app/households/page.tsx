@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Check, House, Plus, CalendarDays, Globe2 } from "lucide-react";
+import { Check, House, Plus, CalendarDays, Globe2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/supabase/require-user";
 import type { Database } from "@/lib/supabase/database.types";
@@ -188,6 +188,14 @@ async function Workspace({ household, create }: Params) {
             )}
           </Link>
         ))}
+        {owner && (
+          <Button asChild variant="outline" className="mt-2 h-11 rounded-xl">
+            <Link href={"/invitations?household=" + active.id} prefetch={false}>
+              <Users />
+              Manage access
+            </Link>
+          </Button>
+        )}
         <Button className="mt-2 h-11 rounded-xl" asChild>
           <Link href={householdUrl(active.id) + "&create=1"}>
             <Plus />

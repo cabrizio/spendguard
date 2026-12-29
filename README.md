@@ -7,8 +7,8 @@ App Router, TypeScript, Tailwind CSS, shadcn/ui and Supabase.
 **Current scope.** The dashboard runs entirely in memory for June 2026.
 Refresh resets sample changes. With Supabase enabled, sign in to create
 households, switch between them, plan category limits and record purchases.
-Private expenses and monthly balances persist across reloads. Household
-invitations are upcoming.
+Private expenses and monthly balances persist across reloads. Owners can
+invite household members by email, revoke pending links and remove access.
 
 ## Run locally
 
@@ -155,6 +155,47 @@ Run `npm run test:ledger` with local Supabase running. It creates a synthetic
 account and household, races identical submissions and conflicting edits
 through the Data API, then checks deletion and balances. The account and
 empty household remain local. This test runs without a Next.js server.
+
+## Invite household members
+
+Apply [the sharing migration](supabase/migrations/20261228000400_household_invitations.sql)
+with `npx supabase migration up --local` on an existing local stack.
+
+1. As the household owner, choose **Manage access**, enter an email address
+   and choose **Send invitation**. For local testing, use a synthetic address
+   and open Mailpit at `http://127.0.0.1:54324`.
+2. Open the invitation in a separate browser profile. Sign in with the invited
+   address, open the sign-in email in that same browser and choose **Accept
+   invitation**. Members can see household purchases and manage their own.
+3. Return to **Manage access** to revoke a pending invitation or remove a
+   member. Both actions require confirmation. Removing someone preserves
+   their earlier expenses and blocks access on the next request.
+
+Links are single-use and expire after 48 hours. Sending a replacement to the
+same address invalidates the previous link. Each household can issue up to
+20 invitations per rolling hour. Reopen the email if sign-in takes longer
+than 30 minutes. Choosing **Not now** leaves the invitation pending.
+
+Run `npm run test:invitations` with local Supabase and `npm run dev:local`.
+This creates synthetic local accounts, households, mail and a sample purchase.
+The tests race API requests and check the owner and recipient flows in Chromium.
+
+### Hosted invitation delivery
+
+The local Supabase URL always uses Mailpit. For hosted invitations, configure
+the following server settings from [.env.example](.env.example) before starting
+Next.js. Supabase Auth continues to deliver sign-in mail separately.
+
+| Setting | Value |
+| --- | --- |
+| `APP_ORIGIN` | Public HTTPS origin without a trailing slash, e.g. `https://budget.example.com` |
+| `INVITATION_FROM` | Sender address from a verified Resend domain |
+| `RESEND_API_KEY` | Server-only Resend sending key |
+
+Disable email click tracking for invitation links. Keep tokens, message
+bodies and cookies out of logs. Missing hosted delivery settings disable
+sending. If delivery fails, the app attempts to revoke that new link.
+Review pending invitations before retrying.
 
 ## UI components and attribution
 

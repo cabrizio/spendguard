@@ -101,7 +101,7 @@ conversion, offline writes, personal hidden entries and automated advice are def
   return the same unavailable state without displaying another household's totals.
 - A second account cannot see either household until membership is granted.
   A member sees only shared households and loses access on the next request
-  after removal. Invitations remain T010 work.
+  after removal. Invitation controls are covered by T010.
 
 ## US2 monthly category limits (T007)
 
@@ -149,3 +149,18 @@ conversion, offline writes, personal hidden entries and automated advice are def
 - Verify April’s $674.95 remaining, move the purchase to May, verify April’s
   $700 and May’s −$26 after reload, then delete and confirm May returns to $0.
   Check keyboard controls and 320px layout. Filters remain part of T011.
+
+## US4 invitation acceptance criteria (T010)
+
+- Only a verified owner can invite, list pending recipients and members,
+  revoke an invitation or remove a member. Confirm both destructive actions.
+- Email a single-use link. Store only its digest in PostgreSQL. Match the
+  verified account email case-insensitively. A replacement link invalidates
+  the previous link. Expire exactly 48 hours after issuance.
+- Race two redemptions. Exactly one succeeds and creates one membership.
+  Unknown, wrong-account, revoked, expired and used links disclose no
+  household information. Opening a link alone never grants access.
+- Check removal with an active session. The former member loses access on
+  the next request, earlier purchases remain, and the old link stays invalid.
+  Use synthetic mail locally. Keep invitation secrets out of request URLs
+  sent to the server, application logs and browser local storage.

@@ -26,8 +26,8 @@ flowchart LR
   separate from private routes even when configuration or a query fails.
 - **Session.** A same-origin JSON POST starts email sign-in or signs out the
   current browser. Supabase sends a one-time link. The callback exchanges its
-  code using the requesting browser’s PKCE verifier and redirects to a fixed
-  relative path. Exclude callback URLs from logs. Session cookies are HTTP-only,
+  code using the requesting browser’s PKCE verifier and redirects to
+  /households or /invitations/accept for a staged invitation. Exclude callback URLs from logs. Session cookies are HTTP-only,
   SameSite=Lax and secure on HTTPS. Keep authenticated operations server-side.
   Next.js proxy refreshes cookies and gates navigation. The household page
   verifies identity with Auth again and reads with the caller’s session under
@@ -91,10 +91,29 @@ separate confirmation in the editor.
    Direct updates and deletes are revoked from authenticated users. A missing,
    inaccessible or stale row returns the same HTTP 409. Reload before editing
    again. Refetch affected months after confirmation.
-6. For invitations, add a restricted transaction that checks owner, verified
-   recipient, expiry, revocation and single use. Store only a token digest.
-   Commit membership and consumption together. Test concurrent redemption.
-   Until that work lands, application roles have no membership write grants.
+
+## Household invitations
+
+Owners use /invitations for the selected household. A same-origin POST to
+/invitations/action checks the Auth session and uses its JWT for database
+operations. The application generates 32 random bytes, sends the hexadecimal
+token by email and stores its SHA-256 digest in a private table. Mailpit
+captures local messages. Hosted delivery uses the configured HTTPS origin
+and Resend. Delivery errors trigger a revocation attempt scoped to the new ID.
+
+The email link carries its token in a fragment. The public /invitations/join
+page removes the fragment and posts it to stage a 30-minute HTTP-only,
+SameSite=Lax cookie, secure on HTTPS. The sign-in callback uses only fixed
+destinations. An explicit confirmation bound to both the account and staged
+link prevents a stale tab from accepting a different invitation.
+
+The database functions use a pinned search path and restricted execution
+grants. They check ownership or the current verified email in auth.users.
+Writes lock the household row. Redemption checks expiry and state under
+that lock and commits consumption together with membership. The owner list
+contains only pending invitations and current members. Direct membership
+writes remain unavailable to application users. Removal preserves ledger
+attribution. Existing RLS policies enforce loss of access on the next query.
 
 ## Verification
 

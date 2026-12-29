@@ -42,3 +42,11 @@ to verify $700 and −$26 remaining respectively. Check the stale edit in
 another tab, cancel deletion, then confirm deletion and verify $0 in May.
 The test also checks direct write requests, owner and member controls,
 keyboard entry at 320px and a balance spanning two pages.
+
+For T010 apply pending local migrations, then run `npm run test:invitations`
+with the same local server. Confirm exactly one concurrent redemption works,
+and revocation and acceptance cannot both succeed. Test the emailed link
+through sign-in, reject a revoked link, accept the replacement and record a
+purchase. Confirm removal blocks the member on reload and preserves the
+purchase for the owner. Run `npm test` for the 48-hour boundary, email
+matching, replacement and database permission checks.

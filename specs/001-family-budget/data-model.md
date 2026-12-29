@@ -4,6 +4,7 @@
 | --- | --- | --- |
 | households | UUID, owner_id → auth.users | One owner, name, IANA time zone, USD implicit |
 | household_members | household_id + user_id → auth.users | Additional adults only, unique per household |
+| private.invitations | UUID, household_id, normalized recipient, unique token digest | Created and expiry timestamps, optional consumption or revocation time |
 | budgets | household_id + month + category | First day of month, limit_cents from 0 to 999999999 |
 | expenses | UUID, household_id, created_by → auth.users | Calendar date, payee, category, positive amount_cents, creation timestamp, version |
 
@@ -18,6 +19,7 @@ The enum contains Housing, Groceries, Transport, Leisure and Other.
 | Record expense as self | Yes | Yes | No |
 | Correct or delete expense | Any | Own | No |
 | Read membership rows | Self only | Self only | None |
+| List household access, invite, revoke or remove via functions | Yes | No | No |
 | Direct membership changes | No | No | No |
 
 New authenticated users may create households only for themselves. Only payee,
@@ -35,5 +37,9 @@ For a first-of-month date, monthly_category_totals includes all five categories.
 A missing limit contributes zero and has_limit is false. monthly_totals sums
 the same rows, preserving negative balances and returning exact cent strings.
 
-Before release add owner-managed invites (pending → consumed, revoked or
-expired) via restricted operations.
+Invitations are pending until consumed, revoked or 48 hours old. Issuing a
+replacement revokes the previous pending invitation for that household and
+address. Only the matching verified account can redeem a pending link.
+Consumption and membership insertion are atomic. Deleting a membership
+never resets a consumed invitation. No direct invitation table access is
+granted to anonymous or authenticated roles.

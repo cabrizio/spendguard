@@ -172,6 +172,15 @@ export type Database = {
         Args: { expected_version: number; expense_id: string; target: string };
         Returns: undefined;
       };
+      household_access: {
+        Args: { target: string };
+        Returns: {
+          email: string;
+          entry_id: string;
+          expires_at: string;
+          kind: string;
+        }[];
+      };
       household_month: {
         Args: { target: string };
         Returns: {
@@ -180,6 +189,10 @@ export type Database = {
           planned_cents: string;
           spent_cents: string;
         }[];
+      };
+      issue_invitation: {
+        Args: { recipient: string; target: string; token_digest: string };
+        Returns: string;
       };
       monthly_category_totals: {
         Args: { period_start: string; target: string };
@@ -200,6 +213,15 @@ export type Database = {
           remaining_cents: string;
           spent_cents: string;
         }[];
+      };
+      redeem_invitation: { Args: { token: string }; Returns: string };
+      remove_member: {
+        Args: { member_id: string; target: string };
+        Returns: undefined;
+      };
+      revoke_invitation: {
+        Args: { invitation_id: string; target: string };
+        Returns: undefined;
       };
       update_expense: {
         Args: {

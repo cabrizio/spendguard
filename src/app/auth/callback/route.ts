@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { invitationCookie } from "../../invitations/cookie";
 import { isConfigured } from "@/lib/supabase/config";
 import { routeClient } from "@/lib/supabase/server";
 
@@ -16,7 +17,12 @@ export async function GET(request: NextRequest) {
     const { auth } = routeClient(request, response);
     const { data, error } = await auth.exchangeCodeForSession(code);
     if (!error && data.user?.email_confirmed_at) {
-      response.headers.set("Location", "/households");
+      response.headers.set(
+        "Location",
+        request.cookies.has(invitationCookie)
+          ? "/invitations/accept"
+          : "/households",
+      );
     }
   } catch {
     // Keep the generic retry redirect and never log the callback URL.

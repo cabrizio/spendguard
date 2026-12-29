@@ -82,3 +82,13 @@ the caller’s verified Supabase session. Keep drafts in memory and reuse
 the creation UUID after network errors. Navigate to the purchase month
 after confirmation. Test two users, competing edits, a lost response,
 deletion and reloaded balances with local Supabase and Chromium.
+
+### T010 household sharing
+
+Write policy and live concurrency tests first. Serialize access changes per
+household. Restrict operations to functions that verify the caller against
+Auth and update membership and invitation state in a single transaction.
+Send opaque links through Mailpit locally and a configured mail provider
+for hosted deployments. Carry the invitation through email sign-in with a
+short-lived HTTP-only cookie and require explicit acceptance. Test with two
+browser sessions and verify that removal preserves expense attribution.
