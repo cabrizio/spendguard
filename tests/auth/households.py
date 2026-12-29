@@ -2,6 +2,7 @@
 from uuid import uuid4
 
 from playwright.sync_api import expect, sync_playwright
+from browser import launch
 from session import APP, sign_in
 
 
@@ -56,7 +57,7 @@ def exercise(browser):
 
 if __name__ == "__main__":
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(executable_path="/usr/bin/chromium")
+        browser = launch(playwright)
         expect.set_options(timeout=12000)
         exercise(browser)
         browser.close()

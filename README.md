@@ -36,11 +36,38 @@ With the local Supabase stack and `npm run dev:local` running, use
 local users, mail, household data and purchases. For focused checks, run
 `npm run test:authorization` or `npm run test:accessibility`.
 
-Follow the [moderator guide](specs/001-family-budget/usability.md) for
-`npm run trial`. Run `npm run trial -- --check` for a headless rehearsal.
 `npm run check:release` runs the Spec Kit, build, live and trial checks.
 It exits nonzero until five real observations are recorded and at least
 four participants meet the unaided 60-second target.
+
+### Run the usability trial on macOS or Linux
+
+Use Node 24, Docker, and Python 3.9+ with `venv` and `pip`. On macOS, start
+Docker Desktop. From a fresh checkout, start the local app in one terminal
+and leave it running on port 3000.
+
+```sh
+npm ci
+npm run db:start
+npm run dev:local
+```
+
+In a second terminal at the repository root, rehearse the trial.
+
+```sh
+npm run trial -- --check
+```
+
+The browser commands reuse a matching Python Playwright installation or
+install it in a virtual environment under `node_modules/.cache` on first use.
+They look for Chromium or Google Chrome on your path and Chrome in the
+standard macOS Applications folders. If none is installed, Playwright
+downloads Chromium. Allow network access for first-time downloads.
+No global pip install or manual activation is needed.
+
+The rehearsal uses synthetic data and leaves the scorecard untouched.
+Follow the [moderator guide](specs/001-family-budget/usability.md) and run
+`npm run trial` once per participant on a desktop with a visible browser.
 
 ## Develop with Spec Kit
 
@@ -84,7 +111,7 @@ Local Supabase captures all email. No real inbox or hosted project is needed.
 The sign-in link works once. The sample dashboard remains separate from private data.
 
 Run `npm run test:auth` in another terminal for the new and returning account
-flow. It uses Python 3, Playwright and /usr/bin/chromium in the cloud image.
+flow. It uses the same browser setup as the usability trial.
 Each run creates a synthetic local Auth account and two test messages.
 Use only against the local stack.
 

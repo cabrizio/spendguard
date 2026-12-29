@@ -7,10 +7,11 @@ from five attempts, each successful attempt unaided and under 60 seconds.
 
 ## Before the session
 
-1. Use the local test stack with synthetic data. Follow the [README](../../README.md)
-   to start Supabase and `npm run dev:local`. Use a desktop with Python
-   Playwright and Chromium at /usr/bin/chromium. Keep the terminal and
-   Mailpit private. Do not use a personal account or a hosted project.
+1. Follow the [desktop setup](../../README.md#run-the-usability-trial-on-macos-or-linux)
+   to start local Supabase and `npm run dev:local`. Use Python 3.9+ with
+   `venv` and `pip`. The rehearsal prepares Playwright and the browser on
+   first use. Keep the terminal and Mailpit private. Use only synthetic
+   local data and accounts.
 2. Run `npm run trial -- --check` to rehearse the setup headlessly. It creates
    a test account, saves a sample purchase and verifies the result. It never
    writes to the scorecard.
@@ -20,7 +21,7 @@ from five attempts, each successful attempt unaided and under 60 seconds.
 4. For **each person**, run `npm run trial` before showing them the browser.
    It creates a new local account and a Maple household in UTC, sets $600
    for groceries and $100 for transport, and opens the signed-in household
-   in a fresh Chromium window. Wait for the ready message. Avoid sessions
+   in a fresh browser window. Wait for the ready message. Avoid sessions
    that would cross midnight UTC. Keep the terminal running.
 
 ## Give the same task to each person

@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from playwright.sync_api import expect, sync_playwright
+from browser import launch
 from budget import edit
 from households import create
 from session import sign_in
@@ -26,11 +27,10 @@ def prepare(browser):
 
 def run(check):
     with sync_playwright() as playwright:
-        chrome = playwright.chromium
-        setup = chrome.launch(executable_path="/usr/bin/chromium")
+        setup = launch(playwright)
         address, cookies = prepare(setup)
         setup.close()
-        browser = chrome.launch(executable_path="/usr/bin/chromium", headless=check)
+        browser = launch(playwright, headless=check)
         context = browser.new_context(no_viewport=True)
         context.add_cookies(cookies)
         page = context.new_page()

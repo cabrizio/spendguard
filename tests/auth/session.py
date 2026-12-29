@@ -5,6 +5,7 @@ from urllib.parse import urlparse
 from uuid import uuid4
 
 from playwright.sync_api import expect, sync_playwright
+from browser import launch
 
 APP = "http://127.0.0.1:3000"
 MAIL = "http://127.0.0.1:54324/api/v1"
@@ -67,7 +68,7 @@ def exercise(page, previous=None):
 
 if __name__ == "__main__":
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(executable_path="/usr/bin/chromium")
+        browser = launch(playwright)
         page = browser.new_page(viewport={"width": 320, "height": 720})
         expect.set_options(timeout=12000)
         page.goto(f"{APP}/auth/callback")
