@@ -17,6 +17,10 @@ def send(page, email, previous=None):
     button(page, "Send invitation").click()
     expect(page.get_by_text("Invitation sent.")).to_be_visible()
     expect(button(page, f"Revoke {email}")).to_be_visible()
+    return read_invitation(page, email, previous)
+
+
+def read_invitation(page, email, previous=None):
     for _ in range(40):
         inbox = page.request.get(f"{MAIL}/search", params={"query": f"to:{email}"}).json()
         for item in inbox["messages"]:

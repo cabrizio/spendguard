@@ -6,6 +6,8 @@ import { SignOut } from "../../auth/forms";
 import { invitationCookie, confirmationId } from "../cookie";
 import { Accept } from "./accept";
 
+export const metadata = { title: "Join a household" };
+
 export default async function AcceptPage() {
   const { user } = await requireUser();
   const token = (await cookies()).get(invitationCookie)?.value;

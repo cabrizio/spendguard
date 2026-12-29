@@ -25,7 +25,13 @@
     "test:ledger": "node tests/auth/ledger.mjs",
     "test:expenses": "python3 -B tests/auth/expenses.py",
     "test:invitations": "node tests/auth/invitation-race.mjs && python3 -B tests/auth/invitations.py",
-    "test:spending": "python3 -B tests/auth/spending.py"
+    "test:spending": "python3 -B tests/auth/spending.py",
+    "test:authorization": "node tests/auth/authorization.mjs",
+    "test:accessibility": "python3 -B tests/auth/accessibility.py",
+    "test:live": "npm run db:check && npm run test:authorization && npm run test:auth && npm run test:households && npm run test:budget && npm run test:ledger && npm run test:expenses && npm run test:invitations && npm run test:spending && npm run test:accessibility",
+    "trial": "python3 -B tests/auth/usability.py",
+    "trial:score": "node scripts/score-trial.mjs",
+    "check:release": "npm run spec:check && npm run check && npm run test:live && npm run trial:score"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^6.0.0",
@@ -46,6 +52,7 @@
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "axe-core": "4.14.1",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.3",
     "prettier": "^3.10.3",

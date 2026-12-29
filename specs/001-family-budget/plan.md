@@ -101,3 +101,11 @@ separately with the same stable ordering and page size on both routes.
 Show explicit balance text alongside bounded progress bars. Exercise exact,
 over, zero and unset limits, keyboard access, invalid filters, member access
 and a category spanning multiple pages at 320px and desktop sizes.
+
+### T012 release verification
+
+Exercise the local Data API directly with publishable credentials, then run
+keyboard and accessibility checks in Chromium against the signed-in pages
+and the demo. Correct failures and rerun the regression suites. Prepare a
+repeatable moderator workflow and score only observed human attempts. Record
+outcomes and remaining release work in the feature directory.

@@ -3,6 +3,8 @@ import { ShieldCheck } from "lucide-react";
 import { isConfigured } from "@/lib/supabase/config";
 import { SignInForm } from "./forms";
 
+export const metadata = { title: "Sign in" };
+
 export default async function SignIn({
   searchParams,
 }: {

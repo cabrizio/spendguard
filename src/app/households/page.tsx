@@ -7,6 +7,8 @@ import { money } from "@/lib/budget";
 import { SignOut } from "../auth/forms";
 import { CreateForm } from "./create-form";
 
+export const metadata = { title: "Your households" };
+
 type Summary =
   Database["public"]["Functions"]["household_month"]["Returns"][number];
 const householdUrl = (id: string) => "/households?household=" + id;

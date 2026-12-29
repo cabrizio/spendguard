@@ -5,6 +5,8 @@ import { requireUser } from "@/lib/supabase/require-user";
 import { SignOut } from "../auth/forms";
 import { Invite, AccessAction } from "./controls";
 
+export const metadata = { title: "Manage household access" };
+
 function Notice({ retry }: { retry?: string }) {
   return (
     <main className="mx-auto max-w-xl p-6">

@@ -6,6 +6,8 @@ import { loadLedger, type LedgerParams } from "@/lib/supabase/ledger";
 import { SignOut } from "../auth/forms";
 import { ExpenseList } from "./expense-list";
 
+export const metadata = { title: "Expenses" };
+
 function Notice({ retry }: { retry?: string }) {
   return (
     <main className="mx-auto max-w-xl p-6">

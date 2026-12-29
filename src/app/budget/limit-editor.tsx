@@ -1,5 +1,5 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { saveLimit } from "./actions";
 
@@ -16,6 +16,14 @@ export function LimitEditor({ household, month, category, cents }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
+  const trigger = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
+
+  useEffect(() => {
+    if (wasEditing.current && !editing) trigger.current?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
+
   if (!editing)
     return (
       <>
@@ -25,6 +33,7 @@ export function LimitEditor({ household, month, category, cents }: Props) {
           </span>
         )}
         <Button
+          ref={trigger}
           variant="outline"
           aria-label={`${cents === undefined ? "Set" : "Edit"} ${category} limit`}
           onClick={() => {

@@ -8,6 +8,8 @@ import { SignOut } from "../auth/forms";
 import { ExpenseList } from "../expenses/expense-list";
 import { LimitEditor } from "./limit-editor";
 
+export const metadata = { title: "Monthly budget" };
+
 function Spending({
   planned,
   spent,

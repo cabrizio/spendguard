@@ -179,3 +179,16 @@ conversion, offline writes, personal hidden entries and automated advice are def
 - Keep the selected category on reload and month changes, resetting the
   page on month or filter changes. Reject invalid selections. Show purchase
   dates, amounts and authors without revealing private account details.
+
+## Release verification (T012)
+
+- Recheck authorization against the running local Supabase API using independent
+  user sessions and two households with overlapping categories. Test direct
+  reads and writes, totals, role boundaries and immediate access loss.
+- Exercise core actions by keyboard at 320 CSS pixels. Check dialogs, focus
+  return, validation, route announcements, horizontal overflow and applicable
+  automated WCAG 2.2 A and AA rules. Record the scope and any manual gaps.
+- Use isolated synthetic households for the five first-time participants.
+  Count one unaided attempt per person. Only a correct purchase and correct
+  balance in strictly less than 60 seconds count as a success. Report missing
+  observations separately and keep the release pending until the trial passes.

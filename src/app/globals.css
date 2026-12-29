@@ -14,7 +14,7 @@
   --color-secondary-foreground: #164a3e;
   --color-accent: #e9f4ed;
   --color-accent-foreground: #153a31;
-  --color-input: #c9d6d0;
+  --color-input: #70837c;
   --color-destructive: #a53d28;
 }
 
@@ -39,4 +39,10 @@
   dialog::backdrop {
     background: #10251d66;
   }
+}
+
+/* Keep keyboard focus visible even when a component resets its outline. */
+:is(a, button, input, select):focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 3px;
 }

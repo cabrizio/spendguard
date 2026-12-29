@@ -3,7 +3,7 @@ import "@fontsource-variable/dm-sans/index.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "SpendGuard | Family budget",
+  title: { default: "SpendGuard | Family budget", template: "%s | SpendGuard" },
   description:
     "Explore a sample household’s monthly budget and shared expenses.",
 };

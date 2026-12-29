@@ -99,14 +99,14 @@ export default function Dashboard() {
         <section className="relative isolate overflow-hidden rounded-3xl bg-[#d9efe4] p-6 sm:p-9">
           <div
             aria-hidden
-            className="absolute inset-0 -z-10 hidden bg-[url(/valley.svg)] bg-size-[auto_100%] bg-right bg-no-repeat [mask-image:linear-gradient(to_right,transparent_38%,black_65%)] sm:block"
+            className="absolute inset-y-0 right-0 left-[47%] -z-10 hidden bg-[url(/valley.svg)] bg-size-[auto_100%] bg-right bg-no-repeat [mask-image:linear-gradient(to_right,transparent,black_34%)] sm:block"
           />
           <div className="max-w-sm sm:w-[44%]">
             <div aria-live="polite">
               <h2 className="font-medium">
                 {remaining < 0 ? "Over budget" : "Left to spend"}
               </h2>
-              <p className="mt-1 mb-6 text-4xl font-semibold tracking-tight text-[#103f32] sm:text-5xl">
+              <p className="mt-1 mb-6 wrap-anywhere text-4xl font-semibold tracking-tight text-[#103f32] sm:text-5xl">
                 {money(Math.abs(remaining))}
               </p>
             </div>

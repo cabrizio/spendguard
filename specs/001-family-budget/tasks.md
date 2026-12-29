@@ -23,3 +23,7 @@
 ## Release
 
 - [ ] T012 Run live authorization tests, accessibility checks and the five-person usability trial from spec.md. Record outcomes and resolve failures before release.
+  - [x] Run live two-household authorization and regression checks.
+  - [x] Check keyboard access and reflow, fix findings and record [results](release.md).
+  - [x] Prepare and rehearse the [moderated usability trial](usability.md).
+  - [ ] Observe five first-time participants, score their attempts and address any failures before release.

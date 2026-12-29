@@ -56,6 +56,9 @@ function ExpenseDialog({
 }: Props & { id: string; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
+  const cancel = useRef<HTMLButtonElement>(null);
+  const errorId = useId();
+  const [invalid, setInvalid] = useState("");
 
   const [deleting, setDeleting] = useState(false);
   const [pending, setPending] = useState(false);
@@ -67,6 +70,10 @@ function ExpenseDialog({
     dialog.current?.showModal();
   }, []);
 
+  useEffect(() => {
+    if (deleting) cancel.current?.focus();
+  }, [deleting]);
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending || conflict) return;
@@ -75,16 +82,27 @@ function ExpenseDialog({
     const amount = String(data.get("amount") ?? "").trim();
     const date = String(data.get("date") ?? "");
     const category = data.get("category");
+    function rejectField(name: string, message: string) {
+      setInvalid(name);
+      setError(message);
+      const field = event.currentTarget.elements.namedItem(name);
+      if (field instanceof HTMLInputElement) field.focus();
+    }
     if (!deleting) {
       if (!payee || [...payee].length > 80)
-        return setError("Enter a payee of 1 to 80 characters.");
+        return rejectField("payee", "Enter a payee of 1 to 80 characters.");
       if (!parseExpense(amount))
-        return setError(
+        return rejectField(
+          "amount",
           "Enter $0.01 to $9,999,999.99 with at most two decimal places.",
         );
       if (!isPurchaseDate(date) || date > today)
-        return setError("Choose a valid date on or before " + today + ".");
+        return rejectField(
+          "date",
+          "Choose a valid date on or before " + today + ".",
+        );
     }
+    setInvalid("");
     setPending(true);
     setError("");
     const key = { household, id, version: expense?.version };
@@ -172,6 +190,7 @@ function ExpenseDialog({
         ) : (
           <fieldset
             onChange={() => {
+              setInvalid("");
               if (!retry) setError("");
             }}
             disabled={pending || conflict}
@@ -181,6 +200,8 @@ function ExpenseDialog({
               Payee
               <input
                 name="payee"
+                aria-invalid={invalid === "payee"}
+                aria-describedby={invalid === "payee" ? errorId : undefined}
                 required
                 autoComplete="off"
                 defaultValue={expense?.payee}
@@ -191,6 +212,8 @@ function ExpenseDialog({
               Amount (USD)
               <input
                 name="amount"
+                aria-invalid={invalid === "amount"}
+                aria-describedby={invalid === "amount" ? errorId : undefined}
                 required
                 inputMode="decimal"
                 autoComplete="off"
@@ -219,6 +242,8 @@ function ExpenseDialog({
                 type="date"
                 className="min-w-0"
                 name="date"
+                aria-invalid={invalid === "date"}
+                aria-describedby={invalid === "date" ? errorId : undefined}
                 required
                 max={today}
                 defaultValue={
@@ -230,7 +255,7 @@ function ExpenseDialog({
           </fieldset>
         )}
         {error && (
-          <p role="alert" className="text-sm text-destructive">
+          <p id={errorId} role="alert" className="text-sm text-destructive">
             {error}
           </p>
         )}
@@ -254,6 +279,7 @@ function ExpenseDialog({
           <Button
             type="button"
             variant="outline"
+            ref={cancel}
             disabled={pending}
             onClick={() => dialog.current?.close()}
           >

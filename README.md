@@ -25,6 +25,23 @@ needed to run the demo. Run `npm run check` for ESLint, TypeScript, Node tests
 (including PostgreSQL policies via PGlite) and the production build.
 See the [walkthrough](specs/001-family-budget/quickstart.md) for UI checks.
 
+## Release verification
+
+**Release pending.** Local authorization and accessibility checks passed.
+The [release record](specs/001-family-budget/release.md) tracks the outstanding
+five-person usability trial.
+
+With the local Supabase stack and `npm run dev:local` running, use
+`npm run test:live` to run the API and Chromium suites. They create synthetic
+local users, mail, household data and purchases. For focused checks, run
+`npm run test:authorization` or `npm run test:accessibility`.
+
+Follow the [moderator guide](specs/001-family-budget/usability.md) for
+`npm run trial`. Run `npm run trial -- --check` for a headless rehearsal.
+`npm run check:release` runs the Spec Kit, build, live and trial checks.
+It exits nonzero until five real observations are recorded and at least
+four participants meet the unaided 60-second target.
+
 ## Develop with Spec Kit
 
 Read the [constitution](.specify/memory/constitution.md), [MVP](specs/001-family-budget/spec.md),

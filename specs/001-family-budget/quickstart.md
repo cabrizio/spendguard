@@ -56,3 +56,9 @@ in groceries appears as $10 over a $600 limit on both filtered pages.
 Adding $100 for transport takes the household $10 over its $700 budget.
 Check the one-cent overrun against a saved zero, spending without a limit,
 filtering as a member, clearing an empty category and switching months.
+
+For T012 use `npm run test:live` against the same local setup. Review the
+[release record](release.md) and [moderator guide](usability.md). Rehearse
+with `npm run trial -- --check`. Keep automated observations separate from
+the five first-time participants. Run `npm run check:release` for the
+combined verification including the human scorecard.
