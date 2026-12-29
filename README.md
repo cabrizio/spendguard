@@ -76,9 +76,12 @@ Read the [constitution](.specify/memory/constitution.md), [MVP](specs/001-family
 and [task list](specs/001-family-budget/tasks.md). Checked tasks describe what exists.
 
 **Feature 002 is a draft.** The [household cash flow specification](specs/002-household-cash-flow/spec.md)
-proposes PDF bank statement review, salary entries, a shared account total and
-a next-month forecast. The [requirements checklist](specs/002-household-cash-flow/checklists/requirements.md)
-covers the draft. These features have not shipped.
+covers PDF bank statements and receipts, monthly salary and extra income,
+and a running account balance that updates after each saved expense.
+Next month's forecast uses expected salary and average spending over the
+last three complete calendar months. The [clarifications](specs/002-household-cash-flow/spec.md#clarifications)
+supersede the initial forecast assumptions in the [requirements review](specs/002-household-cash-flow/checklists/requirements.md).
+These features have not shipped.
 
 GitHub Spec Kit 1.5.1 is initialized with Codex skills in .agents/skills and
 Bash scripts in .specify. Install the matching CLI with
