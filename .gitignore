@@ -1,7 +1,13 @@
 node_modules/
 .next/
 out/
+dist/
+build/
 coverage/
+__pycache__/
+*.pyc
+.venv/
+venv/
 *.tsbuildinfo
 next-env.d.ts
 .env*

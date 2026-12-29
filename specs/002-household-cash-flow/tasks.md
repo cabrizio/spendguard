@@ -17,8 +17,8 @@ an applied migration. Keep the public demo independent of private data.
 
 **Goal** Make existing tests reusable for both fresh installs and upgrades.
 
-- [ ] T001 [P] Extend `tests/database.mjs` to load migrations through a chosen cutoff, seed verified and unverified users, then apply later migrations. Preserve the default fresh-database path and check existing fixtures in `tests/access.test.mjs` and `tests/ledger.test.mjs`.
-- [ ] T002 [P] Add synthetic owner, member, former-member and stranger sessions for two households in `tests/auth/cash-fixtures.mjs` using `tests/auth/local-client.mjs`. Reject nonlocal targets and keep secrets and financial inputs out of test output.
+- [X] T001 [P] Extend `tests/database.mjs` to load migrations through a chosen cutoff, seed verified and unverified users, then apply later migrations. Preserve the default fresh-database path and check existing fixtures in `tests/access.test.mjs` and `tests/ledger.test.mjs`.
+- [X] T002 [P] Add synthetic owner, member, former-member and stranger sessions for two households in `tests/auth/cash-fixtures.mjs` using `tests/auth/local-client.mjs`. Reject nonlocal targets and keep secrets and financial inputs out of test output.
 
 **Checkpoint** Existing Node tests pass and both local households have independent test identities.
 

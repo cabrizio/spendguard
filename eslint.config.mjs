@@ -8,6 +8,10 @@ export default defineConfig([
   globalIgnores([
     ".next/**",
     "out/**",
+    "dist/**",
+    "build/**",
+    "coverage/**",
+    "**/*.min.js",
     "next-env.d.ts",
     ".specify/**",
     ".agents/**",

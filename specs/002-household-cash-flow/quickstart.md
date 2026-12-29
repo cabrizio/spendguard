@@ -13,8 +13,15 @@ SPECIFY_FEATURE_DIRECTORY=specs/002-household-cash-flow \
 ```
 
 Expect the 002 directory plus research, data model, contracts, quickstart and [tasks](tasks.md).
-The scenarios below are for the implemented feature. The new screens, fixtures
-and tests are still planned.
+
+## Check the test setup now
+
+After `npm ci`, run `npm test` for fresh and staged migration coverage.
+With [local Supabase](../../README.md#local-supabase) running, execute
+`npm run test:cash-fixtures`. Expect eight independent verified sessions
+across two households. Each owner and current member sees only their own
+household. Former members and strangers see neither. The helper signs out
+every session. The remaining scenarios require the planned application changes.
 
 ## Local setup after implementation
 

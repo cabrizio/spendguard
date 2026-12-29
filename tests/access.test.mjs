@@ -1,17 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { testDatabase } from "./database.mjs";
+import { seedUser, testDatabase } from "./database.mjs";
 
 test("family budget policies", async (t) => {
   const db = await testDatabase(t);
-  const [owner, member, stranger, home] = Array.from({ length: 4 }, () =>
-    crypto.randomUUID(),
-  );
-  await db.query("insert into auth.users values ($1), ($2), ($3)", [
-    owner,
-    member,
-    stranger,
-  ]);
+  const owner = await seedUser(db);
+  const member = await seedUser(db);
+  const stranger = await seedUser(db);
+  const home = crypto.randomUUID();
   async function signIn(id) {
     await db.exec("set role authenticated");
     await db.query("select set_config('request.jwt.claim.sub', $1, false)", [

@@ -85,8 +85,9 @@ See the [implementation plan](specs/002-household-cash-flow/plan.md),
 [task list](specs/002-household-cash-flow/tasks.md),
 [data model](specs/002-household-cash-flow/data-model.md) and
 [validation guide](specs/002-household-cash-flow/quickstart.md).
-The first milestone runs through 002 T024 and covers manual income and
-monthly statements. These features have not shipped.
+Test setup is complete through 002 T002. The first user-facing milestone
+runs through T024 and covers manual income and monthly statements.
+These features have not shipped.
 
 GitHub Spec Kit 1.5.1 is initialized with Codex skills in .agents/skills and
 Bash scripts in .specify. Install the matching CLI with
@@ -99,6 +100,21 @@ to clear the override.
 For a new feature, use `$speckit-specify`, `$speckit-clarify`,
 `$speckit-plan`, `$speckit-tasks`, `$speckit-analyze` and
 `$speckit-implement` in sequence. Review requirements before implementation.
+
+### Cash flow test fixtures
+
+`npm test` exercises both fresh and staged PGlite databases without Docker.
+Use `testDatabase(t)` for the latest schema. For upgrades, pass the last
+migration filename to `stagedDatabase(t, filename)`, populate the returned
+`db` and call `applyRemaining()`. The [fixture test](tests/database.test.mjs)
+shows both verified and unverified users.
+
+With [local Supabase](#local-supabase) running, use `npm run test:cash-fixtures`
+to check access without starting Next.js. The command also runs in
+`npm run test:live`. Each run creates two synthetic households and eight
+local accounts. Each household has a separate owner, member, former member
+and stranger. The [fixture helper](tests/auth/cash-fixtures.mjs) signs out the
+sessions after use. Synthetic accounts, households and test mail remain local.
 
 ## Local Supabase
 

@@ -1,23 +1,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { testDatabase } from "./database.mjs";
+import { seedUser, testDatabase } from "./database.mjs";
 
 test("expense ledger", async (t) => {
   const db = await testDatabase(t);
-  const [owner, creator, outsider, home, other] = Array.from(
-    { length: 5 },
-    () => crypto.randomUUID(),
-  );
+  const owner = await seedUser(db);
+  const creator = await seedUser(db);
+  const outsider = await seedUser(db);
+  const home = crypto.randomUUID();
+  const other = crypto.randomUUID();
   const rows = async (sql, args = []) => (await db.query(sql, args)).rows;
   async function login(user) {
     await db.exec("set role authenticated");
     await rows("select set_config('request.jwt.claim.sub',$1,false)", [user]);
   }
-  await rows("insert into auth.users values ($1),($2),($3)", [
-    owner,
-    creator,
-    outsider,
-  ]);
   await rows(
     `insert into households(id,owner_id,name,time_zone)
     values ($1,$3,'Maple','Pacific/Kiritimati'), ($2,$3,'Cedar','Pacific/Pago_Pago')`,
