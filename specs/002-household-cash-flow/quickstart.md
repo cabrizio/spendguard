@@ -1,0 +1,125 @@
+# Validate household cash flow
+
+[Plan](plan.md) · [Statement and forecast](contracts/account.md) · [PDF review](contracts/pdf-review.md)
+
+## Check the plan now
+
+From the repository root run the feature-specific prerequisite check.
+The existing `npm run spec:check` selects feature 001 and requires its tasks.
+
+```sh
+SPECIFY_FEATURE_DIRECTORY=specs/002-household-cash-flow \
+  .specify/scripts/bash/check-prerequisites.sh --require-spec --json
+```
+
+Expect the 002 directory plus research, data model, contracts and quickstart.
+The scenarios below are for the implemented feature. The new screens, fixtures
+and tests are still planned.
+
+## Local setup after implementation
+
+Use Node 24, npm, Python 3.9+ with venv and pip, Docker and a disposable
+local Supabase project. Use synthetic records and Mailpit only. Never import
+a personal document. Review pending migrations before applying to an existing
+local stack. Follow the [local setup](../../README.md#local-supabase).
+
+```sh
+npm ci
+npm run check
+npm run db:start
+npm run db:check
+npm run dev:local
+```
+
+On this cloud host substitute `npm run db:cloud` for `npm run db:start`.
+Keep the server running. In another terminal run the following after adding
+002 coverage to the existing suites. The last command checks the separate
+001 fixture and records no human observations.
+
+```sh
+npm run test:live
+npm run trial -- --check
+```
+
+Open `http://127.0.0.1:3000` in two separate browser profiles. Sign in with
+distinct synthetic addresses using Mailpit on port 54324 in the requesting
+profile. Create Maple in UTC, invite the second user and accept. Create a
+separate Cedar household for denial checks. Use a fresh Maple fixture for
+each independent scenario.
+
+## A. Statement, corrections and sharing
+
+1. Select the current local month. Set the opening to $500 before day one
+   activity and set a $700 grocery limit. Enter all four transactions from
+   [Story 1](spec.md#user-scenarios--testing) in order. Use today's date on
+   all four for a live same-day ordering test. Verify running cash of $474.95,
+   $2,474.95, $2,624.95 and $2,584.95. Remaining budget is $634.95.
+2. Keep the second profile open on Expenses. Time from confirmed write to
+   the new amount with no reload. Require at most five seconds for each
+   update. Repeat during an open draft. Test a change of date with unchanged
+   total. Switch users in another tab and verify an older draft cannot be
+   submitted under the new identity.
+3. Correct $150 to $100, cancel deletion, then confirm. Expect $2,534.95
+   after correction and $2,434.95 after deletion. Reject a stale edit from
+   the other profile. Simulate a lost response and replay the identical
+   income command. Verify a single payment.
+4. In a separate fixture use a past month for the original four rows and
+   no later activity. Add $10 on that month's last day. Verify the following
+   month's opening and today's total both change to $2,574.95. Page through
+   more than 25 rows and verify carryover, filters and running totals.
+5. Check explicit and assumed zeros, a negative opening, mid-month start,
+   leap day, invalid dates, future dates, excess precision and the entry cap.
+   Verify owner-only settings, creator-only member edits and anonymous,
+   stranger and former-member denial through both app and direct Data API.
+
+## B. PDF review and races
+
+Use generated test PDFs from the planned `tests/fixtures/cash-flow/` set.
+Use the same historical date for the Market receipt and matching debit.
+
+- Preview, then cancel. Confirm no writes. Inspect the network without saving
+  payloads. Expect a same-origin worker and only the permitted review keys.
+  Confirm the file, extracted text and document identifiers stay out of logs,
+  third-party requests and persistent browser storage.
+- Review a $23.00 + $2.05 tax receipt. Save one $25.05 purchase. Load a
+  statement with that debit, $2,000 payroll and $40 transport. Market defaults
+  to skipped. Save two for a net +$1,960.00. Repeat in reverse order.
+- In the 20-row case expect 16 saved, two matches and two unsupported rows
+  skipped. Replay the request, concurrently confirm the same file with two
+  users and reload. Still exactly 16 entries. Exercise two genuine identical
+  purchases with explicit distinct approval. Force one invalid selected row
+  and verify no entries or tokens commit.
+- Verify corrected totals, extra income classification, locked, image-only,
+  malformed and over-limit files, cancellation during extraction and sign-out.
+  Revoke membership mid-review. The next check clears the preview and a
+  delayed confirmation fails. Verify no Cedar entries or metadata appear.
+  Repeat worker loading in the production build with local Supabase settings.
+
+## C. Forecast
+
+Use a pure calculation fixture fixed at April 20, with January 1 activity.
+For the live run shift the example to the last three complete local months,
+using their first days, and replay the four Story 1 entries this month.
+
+| Change | Expected result |
+| --- | --- |
+| Spend $1,200, $1,500 and $1,800 in those three months. Set current and next salary to $2,000 each. | Average $1,500. Current cash $2,584.95. Next opening $1,150, net +$500, closing $1,650. |
+| Lower next salary to $200 | Net −$1,300 and closing −$150 with shortfall text. Cash is unchanged. |
+| Restore salary and add $30 in the latest completed month | Average $1,510. Earlier spending before the opening date leaves today's cash intact. |
+| Remove enough history to leave two complete months | Identify the gap. No average or dependent forecast. |
+| Use a fully tracked empty month, unset pay, then explicit zero | Count the empty month as zero. Distinguish missing pay from a zero estimate. |
+
+Verify a partial paycheck, extra income, negative cash, overspending and the
+[rounding examples](spec.md#edge-cases). Advance a test clock over December
+and leap February. Change filters, selected month and budgets. The historical
+window follows only the local calendar. Never expose a production clock override.
+
+## D. Accessibility and acceptance
+
+Run each journey keyboard-only at 320 CSS pixels and desktop width. Check
+focus return, errors, text announcements, contrast, overflow and accessible
+names alongside automated WCAG 2.2 AA checks. Use five new volunteers and
+synthetic data for SC-004. At least four must enter salary and explain today's
+cash, budget remaining and projected closing cash unaided within three minutes.
+Record anonymous outcomes separately from [the MVP trial](../001-family-budget/usability.md).
+Missing human results remain pending.
