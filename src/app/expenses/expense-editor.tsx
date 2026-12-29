@@ -14,6 +14,7 @@ type Props = {
   month: string;
   today: string;
   expense?: Purchase;
+  filterCategory?: Purchase["category"];
 };
 
 export function ExpenseEditor(props: Props) {
@@ -49,6 +50,7 @@ function ExpenseDialog({
   month,
   today,
   expense,
+  filterCategory,
   id,
   onClose,
 }: Props & { id: string; onClose: () => void }) {
@@ -106,7 +108,13 @@ function ExpenseDialog({
       // A fresh document also drops cached summaries for the original month.
       const destination = deleting ? month : date.slice(0, 7);
       window.location.replace(
-        "/expenses?household=" + household + "&month=" + destination,
+        "/expenses?household=" +
+          household +
+          "&month=" +
+          destination +
+          (filterCategory && (deleting || category === filterCategory)
+            ? "&category=" + filterCategory
+            : ""),
       );
       return;
     }
@@ -196,7 +204,9 @@ function ExpenseDialog({
               Category
               <select
                 name="category"
-                defaultValue={expense?.category ?? "Groceries"}
+                defaultValue={
+                  expense?.category ?? filterCategory ?? "Groceries"
+                }
               >
                 {Constants.public.Enums.budget_category.map((item) => (
                   <option key={item}>{item}</option>

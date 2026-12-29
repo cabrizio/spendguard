@@ -62,7 +62,7 @@ export function isPurchaseDate(value: unknown): value is string {
 }
 
 // Aggregate cents can exceed Number.MAX_SAFE_INTEGER.
-export function money(cents: string | number) {
+export function money(cents: string | number | bigint) {
   const value = BigInt(cents);
   const magnitude = value < 0n ? -value : value;
   const dollars = (magnitude / 100n).toLocaleString("en-US");
@@ -79,4 +79,20 @@ export function isUuid(value: unknown): value is string {
     typeof value === "string" &&
     /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value)
   );
+}
+
+export function spendingStatus(planned: bigint, spent: bigint) {
+  const remaining = planned - spent;
+  const over = remaining < 0n;
+  const amount = money(over ? -remaining : remaining).replace(/\.00$/, "");
+  // Only the visual meter is capped. A zero limit has no usable denominator.
+  const percent =
+    spent === 0n
+      ? 0
+      : spent >= planned
+        ? 100
+        : Number((spent * 10000n) / planned) / 100;
+  const label =
+    remaining === 0n ? "At limit" : amount + (over ? " over" : " left");
+  return { label, over, percent };
 }

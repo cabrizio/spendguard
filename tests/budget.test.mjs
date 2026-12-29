@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   parseExpense,
   summarize,
+  spendingStatus,
   parseLimit,
   adjacentMonth,
   isMonth,
@@ -93,4 +94,30 @@ test("signed monthly balances preserve exact cents", () => {
   assert.equal(money("-1"), "-$0.01");
   assert.equal(money("67495"), "$674.95");
   assert.equal(money("-9007199254740993"), "-$90,071,992,547,409.93");
+});
+
+test("spending feedback keeps exact overruns and bounds only the meter", () => {
+  assert.deepEqual(spendingStatus(60000n, 61000n), {
+    label: "$10 over",
+    over: true,
+    percent: 100,
+  });
+  assert.equal(spendingStatus(70000n, 61000n).label, "$90 left");
+  assert.equal(spendingStatus(70000n, 71000n).label, "$10 over");
+  assert.equal(spendingStatus(70000n, 70000n).label, "At limit");
+  assert.equal(spendingStatus(100n, 29n).percent, 29);
+  assert.deepEqual(spendingStatus(0n, 0n), {
+    label: "At limit",
+    over: false,
+    percent: 0,
+  });
+  assert.deepEqual(spendingStatus(0n, 1n), {
+    label: "$0.01 over",
+    over: true,
+    percent: 100,
+  });
+  assert.equal(
+    spendingStatus(0n, 9007199254740993n).label,
+    "$90,071,992,547,409.93 over",
+  );
 });

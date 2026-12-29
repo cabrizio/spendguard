@@ -24,7 +24,8 @@
     "test:budget": "python3 -B tests/auth/budget.py",
     "test:ledger": "node tests/auth/ledger.mjs",
     "test:expenses": "python3 -B tests/auth/expenses.py",
-    "test:invitations": "node tests/auth/invitation-race.mjs && python3 -B tests/auth/invitations.py"
+    "test:invitations": "node tests/auth/invitation-race.mjs && python3 -B tests/auth/invitations.py",
+    "test:spending": "python3 -B tests/auth/spending.py"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^6.0.0",

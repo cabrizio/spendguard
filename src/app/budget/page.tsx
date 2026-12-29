@@ -1,19 +1,45 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { CategoryBadge } from "@/components/category-badge";
+import { CategoryBadge, categoryStyles } from "@/components/category-badge";
 import { MonthNav } from "@/components/month-nav";
-import { isUuid, isMonth } from "@/lib/budget";
-import { Constants } from "@/lib/supabase/database.types";
-import { requireUser } from "@/lib/supabase/require-user";
+import { money, spendingStatus } from "@/lib/budget";
+import { loadLedger, type LedgerParams } from "@/lib/supabase/ledger";
 import { SignOut } from "../auth/forms";
+import { ExpenseList } from "../expenses/expense-list";
 import { LimitEditor } from "./limit-editor";
 
-const usd = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-});
-const categories = Constants.public.Enums.budget_category;
-type Params = { household?: string | string[]; month?: string | string[] };
+function Spending({
+  planned,
+  spent,
+  color,
+}: {
+  planned: bigint;
+  spent: bigint;
+  color: string;
+}) {
+  const { label, over, percent } = spendingStatus(planned, spent);
+  return (
+    <div className="w-full text-sm">
+      <div aria-hidden className="h-2 overflow-hidden rounded-full bg-black/8">
+        <div
+          className={"h-full rounded-full " + (over ? "bg-destructive" : color)}
+          style={{ width: percent + "%" }}
+        />
+      </div>
+      <div className="mt-1.5 flex flex-wrap justify-between gap-x-3 gap-y-1">
+        <span className="wrap-anywhere">{money(spent)} spent</span>
+        <span
+          className={
+            "wrap-anywhere font-semibold " +
+            (over ? "text-destructive" : "text-primary")
+          }
+        >
+          {label}
+        </span>
+      </div>
+    </div>
+  );
+}
 
 function Notice({ retry }: { retry?: string }) {
   return (
@@ -31,41 +57,18 @@ function Notice({ retry }: { retry?: string }) {
 export default async function Budget({
   searchParams,
 }: {
-  searchParams: Promise<Params>;
+  searchParams: Promise<LedgerParams>;
 }) {
-  const { client, user } = await requireUser();
-  const { household, month: requested } = await searchParams;
-  if (!isUuid(household) || (requested !== undefined && !isMonth(requested)))
-    return <Notice />;
-
-  const href = "/budget?household=" + household;
-  const retry = requested ? href + "&month=" + requested : href;
-  const { data: home, error: homeError } = await client
-    .from("households")
-    .select("id,name,owner_id,time_zone")
-    .eq("id", household)
-    .maybeSingle();
-  if (homeError) return <Notice retry={retry} />;
-  if (!home) return <Notice />;
-
-  let month = requested;
-  if (!month) {
-    const { data, error } = await client
-      .rpc("household_month", { target: home.id })
-      .maybeSingle();
-    if (error) return <Notice retry={retry} />;
-    if (!data) return <Notice />;
-    month = data.month_start.slice(0, 7);
-  }
-  const { data: rows, error } = await client
-    .from("budgets")
-    .select("category,limit_cents")
-    .eq("household_id", home.id)
-    .eq("month", month + "-01");
-  if (error) return <Notice retry={retry} />;
-
-  const owner = home.owner_id === user.id;
-  const total = rows.reduce((sum, row) => sum + row.limit_cents, 0);
+  const ledger = await loadLedger(await searchParams);
+  if (ledger.status !== "ready")
+    return (
+      <Notice
+        retry={ledger.status === "error" ? "/budget" + ledger.query : undefined}
+      />
+    );
+  const { home, month, owner, planned, spent, filter, monthQuery, totals } =
+    ledger;
+  const href = "/budget?household=" + home.id + filter;
   return (
     <main className="mx-auto max-w-3xl px-4 py-6 sm:px-8 sm:py-10">
       <header className="mb-6 flex items-center justify-between gap-2">
@@ -90,8 +93,17 @@ export default async function Budget({
         <div className="mt-5 text-center" aria-live="polite">
           <p className="text-sm font-medium">Monthly budget</p>
           <p className="mt-1 wrap-anywhere text-3xl font-semibold tracking-tight text-[#103f32] sm:text-4xl">
-            {usd.format(total / 100)}
+            {money(planned)}
           </p>
+          <div className="mt-4">
+            {spent === 0n && !totals.some((row) => row.has_limit) ? (
+              <p className="text-sm text-muted-foreground">
+                No limits set this month
+              </p>
+            ) : (
+              <Spending planned={planned} spent={spent} color="bg-primary" />
+            )}
+          </div>
         </div>
       </section>
       <section className="mt-5 rounded-3xl border bg-white p-4 sm:p-7">
@@ -99,7 +111,7 @@ export default async function Budget({
           <h2 className="text-xl font-bold tracking-tight">Category limits</h2>
           <Link
             prefetch={false}
-            href={`/expenses?household=${home.id}&month=${month}`}
+            href={"/expenses" + monthQuery + filter}
             className="text-sm font-semibold text-primary underline"
           >
             View expenses
@@ -110,11 +122,9 @@ export default async function Budget({
             ? "Limits apply to this month only. Unset categories add $0 to the total."
             : "Only the household owner can change these limits."}
         </p>
-        <ul className="divide-y">
-          {categories.map((category) => {
-            const cents = rows.find(
-              (row) => row.category === category,
-            )?.limit_cents;
+        <ul aria-label="Category limits" className="divide-y">
+          {totals.map(({ category, has_limit, planned_cents, spent_cents }) => {
+            const cents = has_limit ? Number(planned_cents) : undefined;
             return (
               <li
                 key={home.id + month + category}
@@ -122,17 +132,28 @@ export default async function Budget({
               >
                 <CategoryBadge category={category} />
                 <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-                  <span className="text-sm font-medium sm:text-base">
+                  <Link
+                    prefetch={false}
+                    aria-label={"Filter purchases by " + category}
+                    href={
+                      "/budget" +
+                      monthQuery +
+                      "&category=" +
+                      category +
+                      "#purchases"
+                    }
+                    className="w-fit text-sm font-semibold underline decoration-primary/35 underline-offset-4 hover:text-primary sm:text-base"
+                  >
                     {category}
-                  </span>
+                  </Link>
                   <span
                     className={
-                      cents === undefined
-                        ? "text-sm text-muted-foreground"
-                        : "wrap-anywhere font-semibold"
+                      has_limit
+                        ? "wrap-anywhere font-semibold"
+                        : "text-sm text-muted-foreground"
                     }
                   >
-                    {cents === undefined ? "Not set" : usd.format(cents / 100)}
+                    {has_limit ? money(planned_cents) : "Not set"}
                   </span>
                 </div>
                 {owner && (
@@ -143,11 +164,25 @@ export default async function Budget({
                     cents={cents}
                   />
                 )}
+                {has_limit ? (
+                  <Spending
+                    planned={BigInt(planned_cents)}
+                    spent={BigInt(spent_cents)}
+                    color={categoryStyles[category][2]}
+                  />
+                ) : (
+                  spent_cents !== "0" && (
+                    <p className="w-full wrap-anywhere text-sm text-muted-foreground">
+                      {money(spent_cents)} spent
+                    </p>
+                  )
+                )}
               </li>
             );
           })}
         </ul>
       </section>
+      <ExpenseList ledger={ledger} route="/budget" />
     </main>
   );
 }

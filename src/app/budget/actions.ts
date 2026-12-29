@@ -45,5 +45,6 @@ export async function saveLimit(
     return "Couldn’t confirm the save. Try again with the same amount.";
   revalidatePath("/households");
   revalidatePath("/budget");
+  revalidatePath("/expenses");
   return null;
 }

@@ -7,8 +7,9 @@ App Router, TypeScript, Tailwind CSS, shadcn/ui and Supabase.
 **Current scope.** The dashboard runs entirely in memory for June 2026.
 Refresh resets sample changes. With Supabase enabled, sign in to create
 households, switch between them, plan category limits and record purchases.
-Private expenses and monthly balances persist across reloads. Owners can
-invite household members by email, revoke pending links and remove access.
+Review spending by category and see where you’re over budget. Private expenses
+and balances persist across reloads. Owners can invite household members by
+email, revoke pending links and remove access.
 
 ## Run locally
 
@@ -115,6 +116,25 @@ carry over to the next month.
 Run `npm run test:budget` with local Supabase and `npm run dev:local` running.
 The test uses Chromium and two synthetic accounts. It adds one membership
 directly to the local Docker database to verify read-only access.
+
+## Find overspending
+
+On the budget page, each saved limit shows the amount spent and how much is
+left or over. For example, spending $610 against a $600 grocery limit shows
+**$10 over** even if the household has $90 left. A $0 limit flags the first
+cent spent. Purchases without a saved limit still count toward the household
+total and their category stays marked **Not set**.
+
+Select a category name to jump to **Monthly purchases**. Both Budget and
+Expenses let you filter the list and choose **Clear filter** to see everything
+again. The selected category stays active when you change months. Each page
+lists up to 25 purchases. The category and household totals cover the whole
+month. Other members have short household-specific labels to distinguish
+their purchases without displaying their email addresses.
+
+Run `npm run test:spending` with local Supabase and `npm run dev:local` running.
+It creates a synthetic owner, member, household, limits and purchases to test
+overspending, zero limits and filtered pagination in Chromium.
 
 ## Record and review private expenses
 

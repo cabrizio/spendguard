@@ -92,3 +92,12 @@ Send opaque links through Mailpit locally and a configured mail provider
 for hosted deployments. Carry the invitation through email sign-in with a
 short-lived HTTP-only cookie and require explicit acceptance. Test with two
 browser sessions and verify that removal preserves expense attribution.
+
+### T011 spending review
+
+Use the existing monthly_category_totals function under RLS for both private
+views. Sum exact cents across the five categories. Query filtered purchases
+separately with the same stable ordering and page size on both routes.
+Show explicit balance text alongside bounded progress bars. Exercise exact,
+over, zero and unset limits, keyboard access, invalid filters, member access
+and a category spanning multiple pages at 320px and desktop sizes.

@@ -10,7 +10,7 @@ from session import APP, sign_in
 
 
 def share_fixture(home, email):
-    # Invitations arrive in T010. Add only this test account to its local fixture.
+    # Add only this test account to its local fixture.
     subprocess.run(
         ["docker", "exec", "-i", "supabase_db_spendguard", "psql", "-X",
          "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1",
@@ -33,7 +33,7 @@ def edit(page, category, amount):
     expect(button).to_be_visible()
     # The control stays beside its category even on a narrow phone.
     box = button.bounding_box()
-    label = page.get_by_text(category, exact=True).bounding_box()
+    label = page.get_by_role("list", name="Category limits").get_by_text(category, exact=True).bounding_box()
     assert box["y"] < label["y"] + label["height"]
 
 

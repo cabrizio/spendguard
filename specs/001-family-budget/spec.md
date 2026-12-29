@@ -164,3 +164,18 @@ conversion, offline writes, personal hidden entries and automated advice are def
   the next request, earlier purchases remain, and the old link stays invalid.
   Use synthetic mail locally. Keep invitation secrets out of request URLs
   sent to the server, application logs and browser local storage.
+
+## US5 spending review acceptance criteria (T011)
+
+- With $600 for groceries and $100 for transport, $610 spent on groceries
+  shows “$10 over” for Groceries and $90 left overall. Another $100 spent
+  on transport shows “$10 over” for the household. Preserve cents.
+- With a saved zero limit, spending $0.01 shows “$0.01 over” and a full
+  progress bar. Zero spending leaves the bar empty. An unset category
+  stays marked “Not set” and its purchases count toward household spending.
+- Owners and members can filter and clear purchases on Budget and Expenses.
+  Filtering applies before pagination. Keep monthly and category amounts
+  unchanged across filters and pages. Show a distinct empty result.
+- Keep the selected category on reload and month changes, resetting the
+  page on month or filter changes. Reject invalid selections. Show purchase
+  dates, amounts and authors without revealing private account details.

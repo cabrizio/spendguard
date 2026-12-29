@@ -50,3 +50,9 @@ through sign-in, reject a revoked link, accept the replacement and record a
 purchase. Confirm removal blocks the member on reload and preserves the
 purchase for the owner. Run `npm test` for the 48-hour boundary, email
 matching, replacement and database permission checks.
+
+For T011 run `npm run test:spending` with the local server. Confirm $610
+in groceries appears as $10 over a $600 limit on both filtered pages.
+Adding $100 for transport takes the household $10 over its $700 budget.
+Check the one-cent overrun against a saved zero, spending without a limit,
+filtering as a member, clearing an empty category and switching months.

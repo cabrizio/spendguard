@@ -47,20 +47,27 @@ flowchart LR
 
 ## Monthly category limits
 
-The protected /budget route checks the selected household against the session.
-It reads only the selected month’s five possible category rows and sums their
-integer cents. A missing row is distinct from a saved zero. The server action
-checks ownership again, validates the month, category and decimal amount, and
-upserts one row using the household, month start and category as its key.
+The protected /budget and /expenses routes share a server-side ledger query.
+It verifies the session, checks household visibility under RLS and reads all
+five rows from monthly_category_totals. It sums planned and spent cents with
+BigInt. The budget displays exact differences and caps only the visual bars.
+A saved zero uses an empty or full bar depending on whether there is spending.
+An unset limit has no bar and contributes zero to the plan.
+
+The budget server action checks ownership again and validates the month,
+category and decimal amount. It upserts one row using the household,
+month start and category as its key.
 The existing owner policy applies to both inserts and updates. Only a confirmed
-save refreshes the budget and household summary.
+save refreshes the budget, expenses and household summary.
 
 ## Private expenses
 
-The protected /expenses page reads one household and month under RLS.
-It orders purchases by descending date and ascending UUID, fetching one
-extra row to detect the next page of 25. Only owners and creators see edit
-controls. The signed balance uses exact cent strings from monthly_totals.
+Both routes validate the optional category against the database enum. Only
+the detail query applies this filter, before ordering by descending date
+and ascending UUID and fetching one extra row to detect the next page of 25.
+Category and month changes start at page one. The filter persists in the URL.
+The server labels purchases by the viewer, owner or a stable household-specific
+member alias. Only owners and creators see edit controls on /expenses.
 
 The editor keeps its draft and creation UUID in memory. A same-origin JSON
 POST to /expenses/write verifies the session, validates input and invokes
