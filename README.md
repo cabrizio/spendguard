@@ -94,7 +94,8 @@ and household permissions. T011 adds [POST contract tests](tests/auth/account_co
 for account snapshots and writes. T012 adds [two-browser scenarios](tests/auth/account.py)
 for the six statement examples, shared updates and recovery after interruptions.
 T013 adds database storage for one optional opening balance per household
-and individual salary and extra income payments. Manual entry and monthly
+and individual salary and extra income payments. T014 adds opening previews,
+confirmation and income writes through Supabase. Manual entry and monthly
 statements are the first user-facing milestone, planned through T024.
 The Account screen, imports and forecasts are still pending.
 
@@ -113,8 +114,9 @@ For a new feature, use `$speckit-specify`, `$speckit-clarify`,
 ### Cash flow migrations and tests
 
 For an existing local stack, review the [cash state](supabase/migrations/20261229000100_cash_state.sql),
-[request replay](supabase/migrations/20261229000200_cash_requests.sql)
-and [cash entries](supabase/migrations/20261229000300_cash_entries.sql)
+[request replay](supabase/migrations/20261229000200_cash_requests.sql),
+[cash entries](supabase/migrations/20261229000300_cash_entries.sql)
+and [cash writes](supabase/migrations/20261229000400_cash_writes.sql)
 migrations, then run `npx supabase migration up --local` and `npm run db:check`.
 The first migration backfills purchases by creation time and ID within each
 household. Household access now requires a confirmed email. The second stores
@@ -124,16 +126,22 @@ result after checking current access.
 The third migration lets verified household members read openings and
 income. Only the owner can set an opening. Members can correct their own
 payments and the owner can correct any payment. Direct client writes are
-blocked. T014 will expose these operations through database functions.
-Income and purchases share one save order. Neither income nor a change
-to the opening affects the monthly budget.
+blocked. Income and purchases share one save order. Neither income nor a
+change to the opening affects the monthly budget.
+
+The fourth migration adds five database functions. The owner can compare
+current and proposed cash with `preview_opening`. If the ledger, opening
+version or household date changes before `set_opening`, review the new
+preview before confirming. Use `create_income`, `update_income` and
+`delete_income` for individual payments. Edits and deletions require the
+current version. If a response is lost, retry the same command with the
+original request ID to retrieve its receipt.
 
 Run `node --test tests/cash-*.test.mjs` for the focused database, amount,
-date and request guard tests. T009 includes seven scenarios that currently
-report TODO while the write and snapshot functions await T014 and T015.
-Run `CASH_LEDGER_STRICT=1 node --test tests/cash-ledger.test.mjs` to see
-those missing functions as failures. Each check becomes mandatory when its
-corresponding migration is present.
+date and request guard tests. Five statement scenarios still report TODO
+until T015 adds `cash_snapshot`. Run
+`CASH_LEDGER_STRICT=1 node --test tests/cash-ledger.test.mjs` to treat
+the missing snapshot as a failure. All write checks are mandatory.
 
 The [shared guard](src/app/account/request.ts)
 requires same-origin JSON POSTs with the original `pageUserId` and `household`.
@@ -158,8 +166,8 @@ Run the standalone T010 suite against local Supabase with the following command.
 npm exec --offline --call='node --test tests/auth/cash-ledger.mjs'
 ```
 
-The purchase race, membership removal and direct table permissions now pass.
-Three scenarios still fail with `PGRST202` until T014 adds the write functions.
+Expect all six scenarios to pass, including concurrent edits, stale opening
+reviews and denied retries after membership removal.
 See the [validation guide](specs/002-household-cash-flow/quickstart.md#check-the-test-setup-now)
 for the expected results. T024 will add this suite to `npm run test:live`.
 

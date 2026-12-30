@@ -11,9 +11,9 @@ function payment(kind, cents, date = "2024-04-01") {
   return { requestId: uuid(), id: uuid(), date, kind, cents };
 }
 
-// Keep provisional T014/T015 SQL signatures here. Each function receives the
-// household and the action-specific fields from contracts/account.md. The JWT
-// supplies the actor. The route handles page identity and the action name.
+// Each function receives the household and the action-specific fields from
+// contracts/account.md. The JWT supplies the actor. The route handles page
+// identity and the action name.
 function ledger(t, db, home) {
   const rows = async (sql, args = []) => (await db.query(sql, args)).rows;
   async function rpc(name, fields) {
@@ -24,13 +24,9 @@ function ledger(t, db, home) {
       );
       return row.result;
     } catch (error) {
-      // Only a missing top-level RPC can be pending. Enforce each signature
-      // automatically as soon as its planned migration lands.
-      const migration =
-        name === "cash_snapshot"
-          ? "20261229000500_cash_snapshot.sql"
-          : "20261229000400_cash_writes.sql";
+      const migration = "20261229000500_cash_snapshot.sql";
       if (
+        name === "cash_snapshot" &&
         process.env.CASH_LEDGER_STRICT !== "1" &&
         error.code === "42883" &&
         error.message ===
@@ -326,6 +322,163 @@ test("household cash ledger", async (t) => {
       );
       assert.deepEqual(await account.state(), saved);
       assert.equal((await account.confirm(correction)).version, 2);
+    },
+  );
+
+  await scenario(
+    "opening previews compare both start dates including same-day activity and wide sums",
+    async (account, home) => {
+      await account.expense("2024-04-01", 100);
+      await account.create(payment("salary", "999999999", "2024-04-02"));
+      await account.create(payment("extra", "999999999", "2024-04-02"));
+      await account.expense("2024-04-02", 1);
+      const review = await account.review("2024-04-02", "999999999");
+      assert.deepEqual(await account.confirm(review), {
+        requestId: review.requestId,
+        key: home,
+        version: 1,
+      });
+      const before = await account.state();
+      for (const [date, total] of [
+        ["2024-04-01", "1999999892"],
+        ["2024-04-02", "1999999992"],
+        ["2024-04-03", "-5"],
+      ]) {
+        const preview = await account.preview({ date, cents: "-5" });
+        assert.equal(preview.currentCents, "2999999996");
+        assert.equal(preview.proposedCents, total);
+      }
+      await assert.rejects(
+        account.confirm({ ...review, cents: "0" }),
+        conflict,
+      );
+      assert.deepEqual(await account.state(), before);
+    },
+  );
+
+  await scenario(
+    "invalid commands leave balances, order and request IDs available for a corrected retry",
+    async (account) => {
+      const invalid = { code: "PT400" };
+      const opening = await account.review("2024-04-01", "-100");
+      await account.confirm(opening);
+      const before = await account.state();
+      const income = payment("salary", "100");
+      const proposal = { date: income.date, cents: "0" };
+      for (const fields of [
+        { date: "2023-02-29" },
+        { date: "9999-12-31" },
+        { date: "today" },
+        { cents: 100 },
+        { cents: null },
+        { cents: "1.5" },
+        { cents: "1000000000" },
+        { cents: "01" },
+        { cents: "-0" },
+        { created_by: uuid() },
+        { role: "owner" },
+      ]) {
+        await assert.rejects(
+          account.preview({ ...proposal, ...fields }),
+          invalid,
+        );
+        await assert.rejects(account.create({ ...income, ...fields }), invalid);
+      }
+      for (const fields of [
+        { id: "invalid" },
+        { requestId: null },
+        { kind: "gift" },
+        { cents: "-1" },
+        { cents: "0" },
+        { description: 5 },
+        { description: "x".repeat(81) },
+        { version: 1 },
+        { save_order: 2 },
+      ])
+        await assert.rejects(account.create({ ...income, ...fields }), invalid);
+      const correction = await account.review(income.date, "0");
+      for (const fields of [
+        { revision: 1 },
+        { revision: "01" },
+        { revision: "9223372036854775808" },
+        { today: "infinity" },
+        { expectedVersion: "1" },
+        { expectedVersion: -1 },
+      ])
+        await assert.rejects(
+          account.confirm({ ...correction, ...fields }),
+          invalid,
+        );
+      assert.deepEqual(await account.state(), before);
+      assert.equal((await account.preview(proposal)).currentCents, "-100");
+      const created = await account.create({
+        ...income,
+        description: "  Pay  ",
+      });
+      assert.deepEqual(created, {
+        requestId: income.requestId,
+        key: income.id,
+        version: 1,
+      });
+      assert.deepEqual(
+        await account.create({ ...income, description: "Pay" }),
+        created,
+      );
+      const saved = await account.state();
+      const edit = { ...income, requestId: uuid(), expectedVersion: 1 };
+      for (const expectedVersion of [null, 0, 1.5, 2147483648, "1"]) {
+        await assert.rejects(
+          account.update({ ...edit, expectedVersion }),
+          invalid,
+        );
+        await assert.rejects(
+          account.remove({
+            id: edit.id,
+            requestId: edit.requestId,
+            expectedVersion,
+          }),
+          invalid,
+        );
+      }
+      await assert.rejects(
+        account.create({ ...income, requestId: uuid() }),
+        conflict,
+      );
+      assert.deepEqual(await account.state(), saved);
+      assert.equal((await account.preview(proposal)).currentCents, "0");
+    },
+  );
+
+  await scenario(
+    "loss of email verification denies opening previews and saved receipts",
+    async (account) => {
+      const income = payment("extra", "100");
+      const created = await account.create(income);
+      const review = await account.review(income.date, "0");
+      await account.confirm(review);
+      const saved = await account.state();
+      const setVerified = async (verified) => {
+        await db.exec("reset role");
+        await db.query(
+          "update auth.users set email_confirmed_at = case when $2 then now() end where id = $1",
+          [owner, verified],
+        );
+        await db.exec("set role authenticated");
+      };
+      await setVerified(false);
+      try {
+        const denied = { code: "42501" };
+        await assert.rejects(
+          account.preview({ date: income.date, cents: "0" }),
+          denied,
+        );
+        await assert.rejects(account.confirm(review), denied);
+        await assert.rejects(account.create(income), denied);
+      } finally {
+        await setVerified(true);
+      }
+      assert.deepEqual(await account.create(income), created);
+      assert.deepEqual(await account.state(), saved);
     },
   );
 

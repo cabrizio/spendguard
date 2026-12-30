@@ -277,10 +277,12 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      create_income: { Args: { command: Json; target: string }; Returns: Json };
       delete_expense: {
         Args: { expected_version: number; expense_id: string; target: string };
         Returns: undefined;
       };
+      delete_income: { Args: { command: Json; target: string }; Returns: Json };
       household_access: {
         Args: { target: string };
         Returns: {
@@ -323,6 +325,10 @@ export type Database = {
           spent_cents: string;
         }[];
       };
+      preview_opening: {
+        Args: { command: Json; target: string };
+        Returns: Json;
+      };
       redeem_invitation: { Args: { token: string }; Returns: string };
       remove_member: {
         Args: { member_id: string; target: string };
@@ -332,6 +338,7 @@ export type Database = {
         Args: { invitation_id: string; target: string };
         Returns: undefined;
       };
+      set_opening: { Args: { command: Json; target: string }; Returns: Json };
       update_expense: {
         Args: {
           cents: number;
@@ -361,6 +368,7 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      update_income: { Args: { command: Json; target: string }; Returns: Json };
     };
     Enums: {
       budget_category:
