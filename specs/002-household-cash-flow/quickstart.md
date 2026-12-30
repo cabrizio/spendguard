@@ -37,7 +37,23 @@ With [local Supabase](../../README.md#local-supabase) running, execute
 `npm run test:cash-fixtures`. Expect eight independent verified sessions
 across two households. Each owner and current member sees only their own
 household. Former members and strangers see neither. The helper signs out
-every session. The remaining scenarios require the planned application changes.
+every session.
+
+For T010, keep Supabase and Mailpit running. No Next.js server is required.
+
+```sh
+npm exec --offline --call='node --test tests/auth/cash-ledger.mjs'
+```
+
+The suite creates its own sessions and uses the local Data API directly.
+With migrations through T007, expect two passing scenarios and four failures.
+Concurrent purchases share one order counter, and a member who loses access
+cannot make another purchase. The table permission scenario reports
+`PGRST205` until T013. Three scenarios report `PGRST202` until T014.
+After those migrations, require all six scenarios to pass. Check that only
+one competing edit or opening confirmation succeeds, stale previews fail,
+deleted payments stay deleted on replay and removed users cannot recover
+a previous receipt. Missing tables or functions always fail this suite.
 
 ## Local setup after implementation
 

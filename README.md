@@ -88,10 +88,11 @@ See the [implementation plan](specs/002-household-cash-flow/plan.md),
 The shared prerequisites are complete through 002 T008. Existing purchases
 now have a stable household order and advance a revision on each saved
 change. T009 adds [ledger tests](tests/cash-ledger.test.mjs) for openings,
-income, corrections and monthly statements. The first user-facing
-milestone runs through T024 and covers manual
-income and monthly statements. The Account screen, imports and forecasts
-are still pending.
+income, corrections and monthly statements. T010 adds
+[live tests](tests/auth/cash-ledger.mjs) for competing writes, safe retries
+and household permissions. Manual income and monthly statements are the
+first user-facing milestone, planned through T024. The Account screen,
+imports and forecasts are still pending.
 
 GitHub Spec Kit 1.5.1 is initialized with Codex skills in .agents/skills and
 Bash scripts in .specify. Install the matching CLI with
@@ -138,6 +139,17 @@ to check access without starting Next.js. The command also runs in
 local accounts. Each household has a separate owner, member, former member
 and stranger. The [fixture helper](tests/auth/cash-fixtures.mjs) signs out the
 sessions after use. Synthetic accounts, households and test mail remain local.
+
+Run the standalone T010 suite against local Supabase with the following command.
+
+```sh
+npm exec --offline --call='node --test tests/auth/cash-ledger.mjs'
+```
+
+The purchase and membership removal races run against the current schema.
+The command exits with a failure until T013 adds the opening and income
+tables and T014 adds the write functions. See the [validation guide](specs/002-household-cash-flow/quickstart.md#check-the-test-setup-now)
+for the expected results. T024 will add this suite to `npm run test:live`.
 
 ## Local Supabase
 
