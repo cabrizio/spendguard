@@ -87,7 +87,9 @@ See the [implementation plan](specs/002-household-cash-flow/plan.md),
 [validation guide](specs/002-household-cash-flow/quickstart.md).
 The shared prerequisites are complete through 002 T008. Existing purchases
 now have a stable household order and advance a revision on each saved
-change. The first user-facing milestone runs through T024 and covers manual
+change. T009 adds [ledger tests](tests/cash-ledger.test.mjs) for openings,
+income, corrections and monthly statements. The first user-facing
+milestone runs through T024 and covers manual
 income and monthly statements. The Account screen, imports and forecasts
 are still pending.
 
@@ -114,7 +116,13 @@ private receipts for successful commands so a retry can return the original
 result after checking current access.
 
 Run `node --test tests/cash-*.test.mjs` for the focused database, amount,
-date and request guard tests. The [shared guard](src/app/account/request.ts)
+date and request guard tests. T009 includes seven scenarios that currently
+report TODO while the write and snapshot functions await T014 and T015.
+Run `CASH_LEDGER_STRICT=1 node --test tests/cash-ledger.test.mjs` to see
+those missing functions as failures. Each check becomes mandatory when its
+corresponding migration is present.
+
+The [shared guard](src/app/account/request.ts)
 requires same-origin JSON POSTs with the original `pageUserId` and `household`.
 It limits JSON to 1 MiB. PDF files stay on the user's device.
 
