@@ -91,8 +91,10 @@ change. T009 adds [ledger tests](tests/cash-ledger.test.mjs) for openings,
 income, corrections and monthly statements. T010 adds
 [live tests](tests/auth/cash-ledger.mjs) for competing writes, safe retries
 and household permissions. T011 adds [POST contract tests](tests/auth/account_contract.py)
-for account snapshots and writes. Manual income and monthly statements
-are the first user-facing milestone, planned through T024. The Account screen,
+for account snapshots and writes. T012 adds [two-browser scenarios](tests/auth/account.py)
+for the six statement examples, shared updates and recovery after interruptions.
+Manual income and monthly statements are the first user-facing milestone,
+planned through T024. The Account screen,
 imports and forecasts are still pending.
 
 GitHub Spec Kit 1.5.1 is initialized with Codex skills in .agents/skills and
@@ -163,6 +165,18 @@ The session isolation check passes on the current app. Ten tests currently
 fail with HTTP 404 because T017 and T018 will add the account endpoints.
 The [quickstart](specs/002-household-cash-flow/quickstart.md#check-the-test-setup-now)
 describes the expected responses and how to run just the fixture check.
+
+Run the feature 002 T012 browser suite against the same local services.
+
+```sh
+python3 -B scripts/run-browser.py tests/auth/account.py
+```
+
+The purchase check exercises a lost confirmation and a retry across two
+Chromium sessions. The other eleven scenarios currently fail at the missing
+`/account` page. See the [quickstart](specs/002-household-cash-flow/quickstart.md#two-browser-account-checks)
+for the focused command and timing checks. This suite leaves the feature 001
+usability trial and scorecard untouched.
 
 ## Local Supabase
 

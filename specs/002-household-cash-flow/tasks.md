@@ -46,7 +46,7 @@ an applied migration. Keep the public demo independent of private data.
 - [X] T009 [P] [US1] Add statement and write tests in `tests/cash-ledger.test.mjs` for assumed, explicit, negative and mid-month openings, empty months, same-day ordering, backdating, version conflicts, duplicate retries and running totals before pagination over 1,000 entries.
 - [X] T010 [P] [US1] Exercise concurrent income changes, opening preview conflicts, replay after deletion and direct Data API role boundaries in `tests/auth/cash-ledger.mjs` using independent users.
 - [X] T011 [P] [US1] Add POST contract tests for `/account/snapshot` and `/account/write` in `tests/auth/account_contract.py`. Cover full and unchanged responses, headers, errors, stale page identity, unauthorized changes, invalid selections and unknown fields.
-- [ ] T012 [P] [US1] Add two-browser scenarios in `tests/auth/account.py` for all six US1 examples, immediate and remote refresh, filters, date changes with unchanged totals, lost responses, open drafts, reconnect, sign-out and revoked membership.
+- [X] T012 [P] [US1] Add two-browser scenarios in `tests/auth/account.py` for all six US1 examples, immediate and remote refresh, filters, date changes with unchanged totals, lost responses, open drafts, reconnect, sign-out and revoked membership.
 
 ### Implementation
 

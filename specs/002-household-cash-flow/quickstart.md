@@ -76,6 +76,31 @@ unchanged view. A changed scope requires a full 200 response. A stale page
 identity or revoked membership must return 403 even for retries. Check
 `private, no-store` on all responses, including errors.
 
+### Two-browser account checks
+
+For feature 002 T012, keep the same local services running. Run the existing
+purchase check alone or run the entire suite.
+
+```sh
+python3 -B scripts/run-browser.py tests/auth/account.py AccountBrowser.test_existing_two_browser_purchase_and_filter
+python3 -B scripts/run-browser.py tests/auth/account.py
+```
+
+Two Chromium browsers sign in through Mailpit as an owner and a member.
+The member uses a 320 CSS pixel viewport. Each test starts with its own UTC
+household and an April 2024 grocery limit. The purchase check discards the
+successful response, verifies the purchase in the other browser, retries the
+same command and checks for duplicates and filter changes.
+
+Until T020 adds the Account page, eleven scenarios fail with HTTP 404.
+After T022, require all twelve scenarios to pass. The tests assume accessible
+names for the statement list and editor controls until those screens land.
+For confirmed saves, the writer must request a snapshot before the next
+two-second poll. Both views share one five-second deadline measured from
+the write response. The test checks that neither document was replaced.
+The suite also checks date-only edits, pending drafts, reconnects, sign-out
+in another tab and membership removal. T024 will add it to the live suite.
+
 ## Local setup after implementation
 
 Use Node 24, npm, Python 3.9+ with venv and pip, Docker and a disposable
