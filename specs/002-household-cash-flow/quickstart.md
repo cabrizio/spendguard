@@ -102,6 +102,25 @@ any payment without changing its author. Replaying a successful create or edit
 after deletion must return the original receipt and leave the payment deleted.
 T024 will add this suite to `npm run test:live`.
 
+### Account refresh
+
+Run `node --test tests/cash-refresh.test.mjs` for T019. The tests use a
+controlled clock and simulated responses. Check that polls never overlap,
+late responses cannot replace newer data and a household day change refreshes
+the view even when its revision stays the same.
+
+Pass `AccountTotal` the server snapshot as `initial`, the `householdName` and
+a `scope` with `pageUserId`, `household` and `view`. Use `summary` for the
+dashboard and expenses. Use `statement` with any selected `month` and `page`
+for Account. Wrap the private rows and editors inside the component so a
+denial removes them along with the total.
+
+In editors, use `useAccountSnapshot()` to disable saves while `canWrite` is
+false. Keep the draft and its original version in editor state. Call
+`afterSave()` on confirmation and `denyAccess(status)` on a 401 or 403.
+On a failed refresh, verify that Retry restores access only after a successful
+read. A suspended view stays hidden until the server rechecks access.
+
 ### Two-browser account checks
 
 For feature 002 T012, keep the same local services running. Run the existing

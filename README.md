@@ -102,6 +102,10 @@ T017 exposes [`POST /account/snapshot`](src/app/account/snapshot/route.ts)
 for authenticated household summaries and monthly statements.
 T018 adds [`POST /account/write`](src/app/account/write/route.ts) for
 opening balance previews, owner confirmations and income changes.
+T019 adds a reusable [Account total](src/components/account-total.tsx) and
+[refresh hook](src/components/use-account-snapshot.ts). They check for changes
+every two seconds, refresh after confirmed saves and block writes when the
+balance is stale. T020 and T022 will connect them to the app's pages.
 The first user-facing milestone covers manual entry and statements through T024.
 The Account screen, imports and forecasts are still pending.
 
@@ -158,7 +162,8 @@ decimal strings and preserve the existing author labels. A change of user,
 household, view, month or page triggers a full read.
 
 Run `node --test tests/cash-*.test.mjs` for the focused database, adapter,
-amount, date and request guard tests. All snapshot tests are required, including
+amount, date, request guard and [refresh tests](tests/cash-refresh.test.mjs).
+All snapshot tests are required, including
 the 1,001-entry statement and conditional reads after an access change.
 
 The [shared guard](src/app/account/request.ts)
