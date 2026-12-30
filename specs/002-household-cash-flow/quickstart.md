@@ -17,7 +17,7 @@ Expect the 002 directory plus research, data model, contracts, quickstart and [t
 ## Check the test setup now
 
 After `npm ci`, run `npm test` for fresh and staged migration coverage.
-Use `node --test tests/cash-*.test.mjs` to focus on T003–T009. Expect
+Use `node --test tests/cash-*.test.mjs` to focus on T003–T009 and T013. Expect
 unchanged legacy totals, deterministic expense order, revisions on saved
 changes, denial after removal and conflicts on changed retries. The input
 and route guard tests also exercise precision, dates, session changes,
@@ -30,7 +30,14 @@ exists, the default run marks only missing top-level functions as TODO.
 Strict mode reports those as failures. After T015 expect all eight scenarios
 to pass, including the 1,001-entry statement across 41 pages.
 
-For an existing disposable local database, review the two cash flow
+Run `node --test tests/cash-entries.test.mjs` to isolate the T013 checks.
+They exercise owner and creator policies, household-local dates, amount and
+description limits, mixed purchase and income order, rollback and cascading
+deletes. The private trigger increments the version on each edit. T014
+functions should check the expected version in the write and return the
+resulting version without assigning it.
+
+For an existing disposable local database, review the three cash flow
 [migrations](../../supabase/migrations) and run `npx supabase migration up --local`
 followed by `npm run db:check`.
 With [local Supabase](../../README.md#local-supabase) running, execute
@@ -46,11 +53,11 @@ npm exec --offline --call='node --test tests/auth/cash-ledger.mjs'
 ```
 
 The suite creates its own sessions and uses the local Data API directly.
-With migrations through T007, expect two passing scenarios and four failures.
-Concurrent purchases share one order counter, and a member who loses access
-cannot make another purchase. The table permission scenario reports
-`PGRST205` until T013. Three scenarios report `PGRST202` until T014.
-After those migrations, require all six scenarios to pass. Check that only
+With migrations through T013, expect three passing scenarios. Concurrent
+purchases share one order counter, removed members lose access and even
+owners cannot write directly to the new tables. Three scenarios report
+`PGRST202` until T014 adds the write functions.
+After T014, require all six scenarios to pass. Check that only
 one competing edit or opening confirmation succeeds, stale previews fail,
 deleted payments stay deleted on replay and removed users cannot recover
 a previous receipt. Missing tables or functions always fail this suite.

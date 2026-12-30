@@ -9,6 +9,36 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      account_openings: {
+        Row: {
+          amount_cents: number;
+          effective_on: string;
+          household_id: string;
+          version: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount_cents: number;
+          effective_on: string;
+          household_id: string;
+          version?: number;
+        };
+        Update: {
+          amount_cents?: number;
+          effective_on?: string;
+          household_id?: string;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "account_openings_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: true;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       budgets: {
         Row: {
           category: Database["public"]["Enums"]["budget_category"];
@@ -159,6 +189,54 @@ export type Database = {
           time_zone?: string;
         };
         Relationships: [];
+      };
+      income_payments: {
+        Row: {
+          amount_cents: number;
+          created_at: string;
+          created_by: string;
+          description: string | null;
+          household_id: string;
+          id: string;
+          kind: string;
+          received_on: string;
+          save_order: number;
+          version: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount_cents: number;
+          created_at?: string;
+          created_by?: string;
+          description?: string | null;
+          household_id: string;
+          id: string;
+          kind: string;
+          received_on: string;
+          save_order: number;
+          version?: number;
+        };
+        Update: {
+          amount_cents?: number;
+          created_at?: string;
+          created_by?: string;
+          description?: string | null;
+          household_id?: string;
+          id?: string;
+          kind?: string;
+          received_on?: string;
+          save_order?: number;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "income_payments_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+        ];
       };
     };
     Views: {
