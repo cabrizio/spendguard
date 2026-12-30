@@ -258,8 +258,10 @@ private. In this cloud environment the Auth container's own wget probe
 receives a proxy 403. The cloud command allows that Docker status and
 requires separate gateway, Auth, mail, REST and SQL checks to pass. Only the database, gateway, Auth, REST and test mail services are needed.
 
-Run `npm run db:check` after startup. For an existing local database with pending
-migrations use `npx supabase migration up --local` after reviewing the SQL.
+Run `npm run db:check` after startup. All worktrees share one local database,
+and `npm run db:start` does not apply newer migrations to it, so `db:check`
+fails and lists any migration in this checkout that the database is missing.
+Review the SQL, then run `npx supabase migration up --local`.
 Use `npm run db:stop` to stop services and retain local data.
 
 ## Test email sign-in
