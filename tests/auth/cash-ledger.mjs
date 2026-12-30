@@ -14,11 +14,11 @@ const payment = () => ({
   cents: "15000",
 });
 
-// Match the provisional (uuid, jsonb) signatures in tests/cash-ledger.test.mjs.
 // Use only the caller's publishable-key client, including for verification.
 function ledger({ client }, target) {
   const rpc = (name, command) => client.rpc(name, { target, command });
   return {
+    snapshot: (query) => client.rpc("cash_snapshot", { target, query }),
     create: (command) => rpc("create_income", command),
     update: (command) => rpc("update_income", command),
     remove: (command) => rpc("delete_income", command),
@@ -130,12 +130,30 @@ test("cash ledger through the local Data API", async (t) => {
     );
 
     await t.test(
-      "revocation closes an active session to further ledger writes",
+      "revocation closes an active session to ledger writes and conditional reads",
       async () => {
         const { id, owner, member } = cedar;
         const reader = ledger(owner, id);
         const before = await reader.revision();
         checked(await purchase(member, id));
+        const account = ledger(member, id);
+        const query = { view: "statement", month: "2024-04", page: 1 };
+        const first = checked(await account.snapshot(query));
+        assert.ok(first.cashCents === "-2505");
+        assert.ok(first.statement.rows[0].author === "you");
+        const known = {
+          ...query,
+          household: id,
+          pageUserId: member.id,
+          revision: first.revision,
+          today: first.today,
+        };
+        same(checked(await account.snapshot({ ...query, known })), {
+          unchanged: true,
+        });
+        const shared = checked(await reader.snapshot({ ...query, known }));
+        assert.ok(shared.statement.rows[0].author.startsWith("member "));
+        denied(await ledger(anonymous, id).snapshot(query));
         const [write, removal] = await Promise.all([
           purchase(member, id),
           owner.client.rpc("remove_member", {
@@ -150,6 +168,9 @@ test("cash ledger through the local Data API", async (t) => {
         else assert.ok(checked(write).created_by === member.id);
         const count = write.error ? 1 : 2;
         denied(await purchase(member, id));
+        assert.ok(
+          checked(await account.snapshot({ ...query, known })) === null,
+        );
         assert.equal(
           (await ledger(member, id).read("cash_state", "revision")).length,
           0,

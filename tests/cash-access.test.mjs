@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { seedUser, testDatabase } from "./database.mjs";
 
@@ -127,6 +128,82 @@ test("only verified current members have ledger access and no client controls or
   await login(stranger, "anon");
   await assert.rejects(rows("select * from cash_state"), denied);
   await assert.rejects(rows("select * from private.cash_requests"), denied);
+});
+
+test("snapshots hide actor IDs, apply edit rights and recheck access before unchanged reads", async (t) => {
+  const {
+    rows,
+    login,
+    remove,
+    home,
+    other,
+    owner,
+    member,
+    stranger,
+    unverified,
+  } = await fixture(t);
+  const query = { view: "statement", month: "2024-01", page: 1 };
+  const read = async (target, known) =>
+    (
+      await rows("select public.cash_snapshot($1, $2) as result", [
+        target,
+        { ...query, known },
+      ])
+    )[0].result;
+  await login(owner);
+  await rows("select create_income($1,$2)", [
+    home,
+    {
+      requestId: uuid(),
+      id: uuid(),
+      date: "2024-01-01",
+      kind: "extra",
+      description: "Refund",
+      cents: "300",
+    },
+  ]);
+  await login(member);
+  await rows("select create_expense($1,$2,'2024-01-02','Other','Store',200)", [
+    home,
+    uuid(),
+  ]);
+  const view = await read(home);
+  const [income, expense] = view.statement.rows;
+  assert.equal(income.author, "owner");
+  assert.equal(income.canEdit, false);
+  assert.equal(income.description, "Refund");
+  assert.equal(expense.author, "you");
+  assert.equal(expense.canEdit, true);
+  assert.equal(expense.category, "Other");
+  assert.equal(expense.payee, "Store");
+  assert.equal(expense.version, 1);
+  assert.equal(JSON.stringify(view).includes(owner), false);
+  const known = {
+    ...query,
+    household: home,
+    pageUserId: member,
+    today: view.today,
+    revision: view.revision,
+  };
+  assert.deepEqual(await read(home, known), { unchanged: true });
+  assert.equal(await read(other, known), null);
+  await login(owner);
+  const shared = await read(home, known);
+  const alias = createHash("sha256")
+    .update(home + ":" + member)
+    .digest("hex")
+    .slice(0, 8);
+  assert.equal(shared.statement.rows[1].author, "member " + alias);
+  assert.equal(shared.statement.rows[1].canEdit, true);
+  assert.equal(JSON.stringify(shared).includes(member), false);
+  await remove();
+  for (const id of [member, stranger, unverified]) {
+    await login(id);
+    assert.equal(await read(home), null);
+    assert.equal(await read(home, { ...known, pageUserId: id }), null);
+  }
+  await login(stranger, "anon");
+  await assert.rejects(read(home), denied);
 });
 
 test("successful commands replay only within the current authorized scope", async (t) => {

@@ -249,6 +249,7 @@ export type Database = {
       };
     };
     Functions: {
+      cash_snapshot: { Args: { query: Json; target: string }; Returns: Json };
       create_expense: {
         Args: {
           cents: number;

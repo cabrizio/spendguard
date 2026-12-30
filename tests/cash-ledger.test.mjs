@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { seedUser, testDatabase } from "./database.mjs";
 
@@ -14,30 +13,14 @@ function payment(kind, cents, date = "2024-04-01") {
 // Each function receives the household and the action-specific fields from
 // contracts/account.md. The JWT supplies the actor. The route handles page
 // identity and the action name.
-function ledger(t, db, home) {
+function ledger(db, home) {
   const rows = async (sql, args = []) => (await db.query(sql, args)).rows;
   async function rpc(name, fields) {
-    try {
-      const [row] = await rows(
-        `select public.${name}($1::uuid, $2::jsonb) as result`,
-        [home, fields],
-      );
-      return row.result;
-    } catch (error) {
-      const migration = "20261229000500_cash_snapshot.sql";
-      if (
-        name === "cash_snapshot" &&
-        process.env.CASH_LEDGER_STRICT !== "1" &&
-        error.code === "42883" &&
-        error.message ===
-          `function public.${name}(uuid, jsonb) does not exist` &&
-        !existsSync(
-          new URL("../supabase/migrations/" + migration, import.meta.url),
-        )
-      )
-        t.todo("Awaiting " + migration);
-      throw error;
-    }
+    const [row] = await rows(
+      `select public.${name}($1::uuid, $2::jsonb) as result`,
+      [home, fields],
+    );
+    return row.result;
   }
   const preview = (proposal) => rpc("preview_opening", proposal);
   const confirm = (command) => rpc("set_opening", command);
@@ -71,6 +54,7 @@ function ledger(t, db, home) {
     create: (command) => rpc("create_income", command),
     update: (command) => rpc("update_income", command),
     remove: (command) => rpc("delete_income", command),
+    read: (query) => rpc("cash_snapshot", query),
     snapshot: (month = april, page = 1) =>
       rpc("cash_snapshot", { view: "statement", month, page }),
     budget: async () =>
@@ -112,7 +96,7 @@ test("household cash ledger", async (t) => {
 
   // A separate household per scenario also detects unscoped queries.
   async function scenario(name, check) {
-    await t.test(name, async (subtest) => {
+    await t.test(name, async () => {
       const home = uuid();
       await db.query("insert into households(id,name) values ($1,'Maple')", [
         home,
@@ -121,7 +105,7 @@ test("household cash ledger", async (t) => {
         "insert into budgets values ($1,'2024-04-01','Groceries',70000)",
         [home],
       );
-      await check(ledger(subtest, db, home), home);
+      await check(ledger(db, home), home);
     });
   }
 
@@ -145,6 +129,128 @@ test("household cash ledger", async (t) => {
         last_order: "2",
         revision: "3",
       });
+    },
+  );
+
+  await scenario(
+    "conditional snapshots bind local date, revision and complete view scope",
+    async (account, home) => {
+      const query = { view: "statement", month: april, page: 1 };
+      const first = await account.read(query);
+      assert.equal(first.household, home);
+      assert.equal(first.revision, "0");
+      const known = {
+        pageUserId: owner,
+        household: home,
+        ...query,
+        revision: first.revision,
+        today: first.today,
+      };
+      assert.deepEqual(await account.read({ ...query, known }), {
+        unchanged: true,
+      });
+      for (const change of [
+        { pageUserId: uuid() },
+        { household: uuid() },
+        { month: "2024-03" },
+        { page: 2 },
+        { today: "2020-01-01" },
+        { revision: "1" },
+      ]) {
+        assert.deepEqual(
+          await account.read({ ...query, known: { ...known, ...change } }),
+          first,
+        );
+      }
+      const summary = await account.read({ view: "summary", known });
+      assert.equal(summary.cashCents, "0");
+      assert.equal(summary.statement, undefined);
+      const previous = {
+        pageUserId: owner,
+        household: home,
+        view: "summary",
+        revision: summary.revision,
+        today: summary.today,
+      };
+      assert.deepEqual(
+        await account.read({ view: "summary", known: previous }),
+        { unchanged: true },
+      );
+      await account.expense("2024-04-04", 5);
+      const updated = await account.read({ ...query, known });
+      assert.equal(updated.cashCents, "-5");
+      assert.equal(updated.revision, "1");
+      assert.equal(updated.statement.start, "2024-04-04");
+      assert.equal(updated.statement.end, "2024-04-30");
+
+      // Pick a zone whose calendar date differs from UTC at test time.
+      const [{ zone }] = (
+        await db.query(
+          `select case when extract(hour from statement_timestamp() at time zone 'UTC') < 12
+           then 'Etc/GMT+12' else 'Pacific/Kiritimati' end as zone`,
+        )
+      ).rows;
+      const other = uuid();
+      const [{ today }] = (
+        await db.query(
+          "insert into households(id,name,time_zone) values ($1,'Island',$2) returning (statement_timestamp() at time zone time_zone)::date::text as today",
+          [other, zone],
+        )
+      ).rows;
+      const local = await ledger(db, other).read({ view: "statement" });
+      assert.equal(local.today, today);
+      assert.equal(local.statement.end, today);
+      assert.equal(local.statement.month, today.slice(0, 7));
+      assert.equal(local.statement.page, 1);
+      assert.equal(local.cashCents, "0");
+    },
+  );
+
+  await scenario(
+    "months before the opening have no cash balance and invalid queries fail",
+    async (account, home) => {
+      await account.expense("2024-02-29", 100);
+      await account.open("2024-03-01", "5");
+      const past = await account.snapshot("2024-02");
+      assert.equal(past.cashCents, "5");
+      assert.equal(past.statement.beforeOpening, true);
+      assert.equal(past.statement.start, null);
+      assert.equal(past.statement.end, "2024-02-29");
+      assert.equal(past.statement.openingCents, null);
+      assert.equal(past.statement.closingCents, null);
+      assert.deepEqual(past.statement.rows, []);
+      const query = { view: "statement", month: april, page: 1 };
+      const known = {
+        ...query,
+        household: home,
+        pageUserId: owner,
+        today: past.today,
+        revision: past.revision,
+      };
+      for (const fields of [
+        { view: "unknown" },
+        { view: "summary" },
+        { view: null },
+        { month: "2024-13" },
+        { month: "2024-2" },
+        { month: "0000-01" },
+        { month: "9999-12" },
+        { page: 0 },
+        { page: 1.5 },
+        { page: "1" },
+        { page: true },
+        { page: null },
+        { page: 100000000 },
+        { extra: 1 },
+        { known: [] },
+        { known: { ...known, today: "2024-02-30" } },
+        { known: { ...known, revision: 1 } },
+        { known: { ...known, other: 0 } },
+      ]) {
+        await assert.rejects(account.read({ ...query, ...fields }), {
+          code: "PT400",
+        });
+      }
     },
   );
 

@@ -17,21 +17,28 @@ Expect the 002 directory plus research, data model, contracts, quickstart and [t
 ## Check the test setup now
 
 After `npm ci`, run `npm test` for fresh and staged migration coverage.
-Use `node --test tests/cash-*.test.mjs` to focus on T003–T009 and T013–T014. Expect
+Use `node --test tests/cash-*.test.mjs` to focus on T003–T009 and T013–T015. Expect
 unchanged legacy totals, deterministic expense order, revisions on saved
 changes, denial after removal and conflicts on changed retries. The input
 and route guard tests also exercise precision, dates, session changes,
 response cookies and private caching.
 
-Run `node --test tests/cash-ledger.test.mjs` for T009 and T014. Six
-scenarios should pass. Check that opening previews use inclusive start
-dates and exact totals, failures preserve balances, normalized retries
-return the original receipt and unverified callers lose access.
-Five scenarios still need the T015 snapshot. Until that migration exists,
-only a missing `cash_snapshot` is marked TODO. To report those cases as
-failures, run `CASH_LEDGER_STRICT=1 node --test tests/cash-ledger.test.mjs`.
-After T015 expect all eleven scenarios to pass, including the 1,001-entry
-statement across 41 pages.
+Run `node --test tests/cash-ledger.test.mjs` for T009 and T014–T015.
+Expect all 13 scenarios to pass. Check inclusive start dates, exact totals,
+failed writes and normalized retries. The 1,001-entry statement checks all
+41 pages against the full month’s totals and each running balance.
+Run `node --test tests/cash-access.test.mjs` to check household isolation,
+author aliases, edit permissions and denial after removal.
+
+Call `cash_snapshot(target, query)` with a household UUID and a JSON object.
+Use `{"view":"summary"}` for today’s cash or
+`{"view":"statement","month":"2024-04","page":1}` for a monthly statement.
+The statement defaults to the current household month and page 1. Future
+months are invalid. Before an explicit opening, expect `beforeOpening: true`,
+null start and balances, and no rows. The top-level cash total still applies
+to today. For conditional reads include the `known` object described below.
+An exact authorized match returns `{"unchanged":true}`. An inaccessible
+household returns SQL null even when the previous revision matches.
 
 Run `node --test tests/cash-entries.test.mjs` to isolate the T013 checks.
 They exercise owner and creator policies, household-local dates, amount and
@@ -40,7 +47,7 @@ deletes. The private trigger increments the version on each edit. T014
 functions check the expected version in the write and return the
 resulting version without assigning it.
 
-For an existing disposable local database, review the four cash flow
+For an existing disposable local database, review the five cash flow
 [migrations](../../supabase/migrations) and run `npx supabase migration up --local`
 followed by `npm run db:check`.
 With [local Supabase](../../README.md#local-supabase) running, execute
@@ -56,12 +63,12 @@ npm exec --offline --call='node --test tests/auth/cash-ledger.mjs'
 ```
 
 The suite creates its own sessions and uses the local Data API directly.
-With migrations through T014, require all six scenarios to pass. Concurrent
+With migrations through T015, require all six scenarios to pass. Concurrent
 purchases share one order counter, removed members lose access and even
 owners cannot write directly to the new tables. Check that only
 one competing edit or opening confirmation succeeds, stale previews fail,
 deleted payments stay deleted on replay and removed users cannot recover
-a previous receipt. Missing tables or functions always fail this suite.
+a previous receipt or read a snapshot. Missing tables or functions always fail this suite.
 
 For T011, start `npm run dev:local` with local Supabase and Mailpit running.
 In a second terminal run the session check alone or the complete suite.
