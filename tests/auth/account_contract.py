@@ -289,17 +289,18 @@ class AccountContract(unittest.TestCase):
         for target in (self.other, uid()):
             self.post(self.member, route, self.shared | fields | {"household": target}, 403)
 
-    def test_snapshot_request_guard(self):
-        self.check_request_guard("snapshot", SUMMARY)
         for method in ("GET", "HEAD", "PUT", "PATCH", "DELETE", "OPTIONS"):
             with self.subTest(method=method):
                 response = self.owner.request.fetch(
-                    f"{APP}/account/snapshot", method=method, max_redirects=0,
+                    f"{APP}/account/{route}", method=method, max_redirects=0,
                 )
                 self.assertEqual(response.status, 405)
                 self.assertEqual(response.headers.get("allow"), "POST")
                 self.assertIn("no-store", response.headers.get("cache-control", ""))
                 self.assertIn("private", response.headers.get("cache-control", ""))
+
+    def test_snapshot_request_guard(self):
+        self.check_request_guard("snapshot", SUMMARY)
 
     def remove_member(self):
         response = self.owner.request.post(
@@ -355,6 +356,28 @@ class AccountContract(unittest.TestCase):
         deleted = self.snapshot(self.owner, query, known(query, updated))
         self.assertTrue(deleted["cashCents"] == "0" and not deleted["statement"]["rows"])
 
+        # Retries after deletion return the original receipts without restoring income.
+        self.receipt(self.owner, create, key, 1)
+        self.receipt(self.owner, edit, key, 2)
+        self.post(self.owner, "snapshot", query | {"known": known(query, deleted)}, 204)
+
+    def test_extra_income_owner_correction_and_member_deletion(self):
+        create = self.shared | income() | {"kind": "extra", "cents": "15000"}
+        del create["description"]
+        key = create["id"]
+        self.receipt(self.member, create, key, 1)
+        edit = create | self.scope | {"action": "updateIncome", "requestId": uid(),
+                                      "expectedVersion": 1, "cents": "10000"}
+        self.receipt(self.owner, edit, key, 2)
+        statement = self.snapshot(self.member, self.shared | APRIL)["statement"]
+        self.assertTrue(statement["extraCents"] == "10000" and statement["salaryCents"] == "0")
+        row = statement["rows"][0]
+        self.assertTrue(row["author"] == "you" and row["canEdit"] and row["description"] is None)
+        remove = self.shared | {"action": "deleteIncome", "id": key, "expectedVersion": 2,
+                                "requestId": uid()}
+        self.receipt(self.member, remove, key, None)
+        self.assertTrue(self.snapshot(self.owner, self.scope | SUMMARY)["cashCents"] == "0")
+
     def test_owner_preview_confirmation_and_stale_review(self):
         proposal = {"action": "previewOpening", "date": "2024-04-01", "cents": "-500"}
         self.post(self.member, "write", self.shared | proposal, 403)
@@ -375,7 +398,10 @@ class AccountContract(unittest.TestCase):
         self.post(self.owner, "write", self.scope | command, 409)
         fresh, command = review()
         self.assertTrue(fresh["currentCents"] == "-2505" and fresh["proposedCents"] == "-3005")
+        self.post(self.owner, "write", self.scope | command | {"today": "2020-01-01"}, 409)
         self.receipt(self.owner, self.scope | command, self.home, 1)
+        self.receipt(self.owner, self.scope | command, self.home, 1)
+        self.post(self.owner, "write", self.scope | command | {"cents": "0"}, 409)
         saved = self.snapshot(self.member, self.shared | SUMMARY)
         self.assertTrue(saved["cashCents"] == "-3005" and saved["opening"]["assumed"] is False)
         self.assertTrue(saved["opening"]["cents"] == "-500" and saved["opening"]["version"] == 1)

@@ -100,6 +100,8 @@ query for current cash and monthly statements. T016 connects these functions
 to the [server-side TypeScript adapters](src/lib/supabase/cash-flow.ts).
 T017 exposes [`POST /account/snapshot`](src/app/account/snapshot/route.ts)
 for authenticated household summaries and monthly statements.
+T018 adds [`POST /account/write`](src/app/account/write/route.ts) for
+opening balance previews, owner confirmations and income changes.
 The first user-facing milestone covers manual entry and statements through T024.
 The Account screen, imports and forecasts are still pending.
 
@@ -187,17 +189,23 @@ reviews, typed command receipts and denied retries after membership removal.
 See the [validation guide](specs/002-household-cash-flow/quickstart.md#check-the-test-setup-now)
 for the expected results. T024 will add this suite to `npm run test:live`.
 
-With local Supabase and `npm run dev:local` running, check session isolation
-and the snapshot endpoint in another terminal.
+With local Supabase and `npm run dev:local` running, check both account
+endpoints in another terminal.
 
 ```sh
-python3 -B scripts/run-browser.py tests/auth/account_contract.py -k snapshot -k validator -k isolated_sessions
+python3 -B scripts/run-browser.py tests/auth/account_contract.py
 ```
 
-All seven checks should pass. A new or changed view returns 200 with a full
+All 14 checks should pass. A new or changed view returns 200 with a full
 snapshot. A matching [`known` object](specs/002-household-cash-flow/contracts/account.md#post-accountsnapshot)
 returns a bodyless 204 only while access remains valid. Removed members
-receive 403. The six remaining contract tests need `/account/write` in T018.
+receive 403, including on retries.
+
+The [write endpoint](specs/002-household-cash-flow/contracts/account.md#post-accountwrite)
+accepts `previewOpening`, `setOpening`, `createIncome`, `updateIncome` and
+`deleteIncome`. A successful save returns `requestId`, `key` and `version`.
+Retry an uncertain save with the same request ID and unchanged fields.
+A 409 means the caller must review the latest data before saving again.
 
 Run the feature 002 T012 browser suite against the same local services.
 

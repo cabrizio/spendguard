@@ -82,22 +82,25 @@ same verified scope and do not silently replace their version on refresh.
 
 ## POST /account/write
 
-Every command takes `household` and `action`. Mutations also take a stable
-`requestId`. New entries use a stable `id`. All share the
+Every command takes `pageUserId`, `household` and `action`. Mutations also
+take a stable `requestId`. New entries use a stable `id`. All share the
 [transaction rules](../data-model.md#authorization-and-writes).
 
 | Action | Required inputs | Result |
 | --- | --- | --- |
 | `previewOpening` | date, cents | 200 with current and proposed total, version, revision and today. No save. |
 | `setOpening` | reviewed date and cents, expectedVersion, revision, today | Owner confirmation of the reviewed change |
-| `setExpectation` | month, cents, expectedVersion | Owner saves an expectation, including zero |
+| `setExpectation` | month, cents, expectedVersion | US3 will let the owner save an expectation, including zero |
 | `createIncome` | id, date, kind (salary or extra), cents, optional description | Receipt recorded as self |
 | `updateIncome` | same fields plus expectedVersion | Correct an existing payment |
 | `deleteIncome` | id, expectedVersion | Remove after confirmation |
 
 Map preview to an authorized read and mutations to restricted database
-functions. Return 200 with request ID, affected key and resulting version
-(null on deletion). Check replay before testing stale versions. Retry only
+functions. An owner’s preview returns `currentCents`, `proposedCents`, `version`,
+`revision` and `today`. Send that version as `expectedVersion` on confirmation.
+Successful mutations return 200 with `requestId`, `key` and `version`. The key
+is the household UUID for an opening and the payment UUID for income. Deletion
+returns a null version. Check replay before testing stale versions. Retry only
 an unchanged command using its original ID. A changed opening preview needs
 fresh confirmation. Existing `/expenses/write` retains its 204 success response.
 

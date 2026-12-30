@@ -80,14 +80,14 @@ a previous receipt or read a snapshot. The adapter scenario uses both
 sessions to check aliases, exact cash, income corrections and unchanged
 reads. Missing tables or functions always fail this suite.
 
-For T011 and T017, start `npm run dev:local` with local Supabase and Mailpit
-running. In a second terminal run the session and snapshot checks.
+For T011, T017 and T018, start `npm run dev:local` with local Supabase and
+Mailpit running. In a second terminal run the account contract suite.
 
 ```sh
-python3 -B scripts/run-browser.py tests/auth/account_contract.py -k snapshot -k validator -k isolated_sessions
+python3 -B scripts/run-browser.py tests/auth/account_contract.py
 ```
 
-Expect seven passing tests. The runner signs two synthetic users in through
+Expect all 14 tests to pass. The runner signs two synthetic users in through
 Mailpit, creates isolated UTC households and sends requests with each
 browser’s cookies. New and changed views return 200. Only an authorized,
 unchanged [snapshot request](contracts/account.md#post-accountsnapshot)
@@ -95,10 +95,12 @@ returns a bodyless 204. A stale page identity or revoked membership returns
 403 even with a matching revision. Check `private, no-store` on all
 responses, including errors.
 
-Run `python3 -B scripts/run-browser.py tests/auth/account_contract.py` for
-the full contract suite. Six tests still require T018 and currently receive
-404 from `/account/write`. After T018 require all 13 tests to pass. T024
-will add them to the live suite.
+For [writes](contracts/account.md#post-accountwrite), verify that only the
+owner can confirm an opening. A changed revision or household day invalidates
+the preview. Members can correct their own payments and the owner can correct
+any payment without changing its author. Replaying a successful create or edit
+after deletion must return the original receipt and leave the payment deleted.
+T024 will add this suite to `npm run test:live`.
 
 ### Two-browser account checks
 
