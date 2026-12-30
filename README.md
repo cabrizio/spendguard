@@ -96,8 +96,9 @@ for the six statement examples, shared updates and recovery after interruptions.
 T013 adds database storage for one optional opening balance per household
 and individual salary and extra income payments. T014 adds opening previews,
 confirmation and income writes through Supabase. T015 adds the database
-query for current cash and monthly statements. The first user-facing
-milestone covers manual entry and statements through T024.
+query for current cash and monthly statements. T016 connects these functions
+to the [server-side TypeScript adapters](src/lib/supabase/cash-flow.ts).
+The first user-facing milestone covers manual entry and statements through T024.
 The Account screen, imports and forecasts are still pending.
 
 GitHub Spec Kit 1.5.1 is initialized with Codex skills in .agents/skills and
@@ -146,8 +147,14 @@ on earlier pages. Selecting an older month leaves today’s total unchanged.
 For example, an April closing balance of $2,574.95 carries through an
 empty May. A $5 June purchase lowers current cash to $2,569.95.
 
-Run `node --test tests/cash-*.test.mjs` for the focused database, amount,
-date and request guard tests. All snapshot tests are required, including
+Use `loadCashSnapshot` to read a summary or statement and `runCashCommand`
+to preview or save an opening and manage income. Both use the caller’s
+Supabase session. They validate JSON with Zod, keep cents and revisions as
+decimal strings and preserve the existing author labels. A change of user,
+household, view, month or page triggers a full read.
+
+Run `node --test tests/cash-*.test.mjs` for the focused database, adapter,
+amount, date and request guard tests. All snapshot tests are required, including
 the 1,001-entry statement and conditional reads after an access change.
 
 The [shared guard](src/app/account/request.ts)
@@ -167,14 +174,14 @@ local accounts. Each household has a separate owner, member, former member
 and stranger. The [fixture helper](tests/auth/cash-fixtures.mjs) signs out the
 sessions after use. Synthetic accounts, households and test mail remain local.
 
-Run the standalone T010 suite against local Supabase with the following command.
+Run the standalone ledger and adapter suite against local Supabase.
 
 ```sh
 npm exec --offline --call='node --test tests/auth/cash-ledger.mjs'
 ```
 
-Expect all six scenarios to pass, including concurrent edits, stale opening
-reviews and denied retries after membership removal.
+Expect all seven scenarios to pass, including concurrent edits, stale opening
+reviews, typed command receipts and denied retries after membership removal.
 See the [validation guide](specs/002-household-cash-flow/quickstart.md#check-the-test-setup-now)
 for the expected results. T024 will add this suite to `npm run test:live`.
 
@@ -255,6 +262,8 @@ Existing installations need the household selection migration. Review
 `npm run test:households` alongside `npm run dev:local` to check two-account
 isolation, invalid input, creation and switching. This adds two synthetic users
 and two households to local Supabase.
+
+### Regenerate Supabase types
 
 After schema changes, regenerate the typed client schema from your local stack.
 

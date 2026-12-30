@@ -19,7 +19,7 @@ connections, OCR, document storage, currency conversion and automatic deposits.
 | Area | Decision |
 | --- | --- |
 | Language and platform | Node 24, strict TypeScript 5.9, Next.js 16 App Router, React 19, responsive desktop and mobile web |
-| Dependencies | Existing Tailwind 4, shadcn/ui, Supabase Auth and PostgREST. Add a reviewed, pinned PDF.js distribution only for local PDF selection. |
+| Dependencies | Existing Tailwind 4, shadcn/ui, Supabase Auth and PostgREST. Use Zod 4.6.7 on the server to validate JSON inputs and RPC results. Add a reviewed, pinned PDF.js distribution only for local PDF selection. |
 | Storage | Supabase PostgreSQL with RLS and additive migrations. Temporary PDF review stays in browser memory. |
 | Testing | Node test runner, PGlite fresh and populated migrations, local Supabase with independent sessions, Python Playwright, axe-core and moderated usability checks |
 | Performance | Update on save without manual reload. Other connected views must refresh within five seconds. Check with two sessions, 25-row pages and a ledger exceeding the 1,000-row API limit. |

@@ -84,6 +84,7 @@ export async function accountRequest<T>(
   schema: Schema<T>,
   handle: (context: {
     client: Client;
+    userId: string;
     household: string;
     input: T;
   }) => Promise<Outcome>,
@@ -153,7 +154,7 @@ export async function accountRequest<T>(
       .maybeSingle();
     if (scope.error) return fail(databaseStatus(scope.error.code));
     if (scope.data?.id !== household) return fail(403);
-    const result = await handle({ client, household, input });
+    const result = await handle({ client, userId: user.id, household, input });
     if ("unchanged" in result)
       return new NextResponse(null, { status: 204, headers: headers() });
     if (result.error) return fail(databaseStatus(result.error.code));

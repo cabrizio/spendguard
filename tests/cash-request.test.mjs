@@ -62,6 +62,7 @@ async function run(status, options = {}) {
     calls.push("handle");
     assert.equal(context.client, client);
     assert.equal(context.household, household);
+    assert.equal(context.userId, user.id);
     assert.deepEqual(context.input, { view: "summary" });
     if (options.throws) throw new Error("private details");
     return options.result ?? { data: { ok: true }, error: null };

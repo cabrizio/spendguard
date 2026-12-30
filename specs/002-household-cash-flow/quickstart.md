@@ -17,7 +17,7 @@ Expect the 002 directory plus research, data model, contracts, quickstart and [t
 ## Check the test setup now
 
 After `npm ci`, run `npm test` for fresh and staged migration coverage.
-Use `node --test tests/cash-*.test.mjs` to focus on T003–T009 and T013–T015. Expect
+Use `node --test tests/cash-*.test.mjs` to focus on T003–T009 and T013–T016. Expect
 unchanged legacy totals, deterministic expense order, revisions on saved
 changes, denial after removal and conflicts on changed retries. The input
 and route guard tests also exercise precision, dates, session changes,
@@ -56,19 +56,29 @@ across two households. Each owner and current member sees only their own
 household. Former members and strangers see neither. The helper signs out
 every session.
 
-For T010, keep Supabase and Mailpit running. No Next.js server is required.
+For T016, [regenerate the local database types](../../README.md#regenerate-supabase-types)
+after applying the migrations. Run `node --test tests/cash-adapters.test.mjs`
+to check exact totals beyond JavaScript’s safe integer range, the five
+command shapes and matching receipts. Invalid replies must return a safe
+error without exposing database messages or retrying a write. A missing
+snapshot means access was denied. An unchanged result is valid only for
+the verified user’s original household and selection.
+
+For T010 and T016, keep Supabase and Mailpit running. No Next.js server is required.
 
 ```sh
 npm exec --offline --call='node --test tests/auth/cash-ledger.mjs'
 ```
 
 The suite creates its own sessions and uses the local Data API directly.
-With migrations through T015, require all six scenarios to pass. Concurrent
+With migrations through T015, require all seven scenarios to pass. Concurrent
 purchases share one order counter, removed members lose access and even
 owners cannot write directly to the new tables. Check that only
 one competing edit or opening confirmation succeeds, stale previews fail,
 deleted payments stay deleted on replay and removed users cannot recover
-a previous receipt or read a snapshot. Missing tables or functions always fail this suite.
+a previous receipt or read a snapshot. The adapter scenario uses both
+sessions to check aliases, exact cash, income corrections and unchanged
+reads. Missing tables or functions always fail this suite.
 
 For T011, start `npm run dev:local` with local Supabase and Mailpit running.
 In a second terminal run the session check alone or the complete suite.

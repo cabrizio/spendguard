@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID as uuid } from "node:crypto";
 import { test } from "node:test";
 import { isDeepStrictEqual } from "node:util";
+import { loadCashSnapshot, runCashCommand } from "../cash-adapters.mjs";
 import { withCashFixtures } from "./cash-fixtures.mjs";
 import { checked, localClient } from "./local-client.mjs";
 
@@ -356,6 +357,83 @@ test("cash ledger through the local Data API", async (t) => {
           );
           denied(await ledger(actor, target).preview(proposal));
         }
+      },
+    );
+
+    await t.test(
+      "typed adapters preserve receipts, scoped refreshes and household aliases",
+      async () => {
+        const scope = (actor) => ({
+          client: actor.client,
+          household: target,
+          userId: actor.id,
+        });
+        const read = (actor, input) =>
+          loadCashSnapshot({ ...scope(actor), input });
+        const write = (actor, input) =>
+          runCashCommand({ ...scope(actor), input });
+        const proposal = { date: "2024-05-01", cents: "-500" };
+        const preview = checked(
+          await write(owner, { action: "previewOpening", ...proposal }),
+        );
+        const confirm = {
+          action: "setOpening",
+          ...proposal,
+          requestId: uuid(),
+          expectedVersion: preview.version,
+          revision: preview.revision,
+          today: preview.today,
+        };
+        denied(await write(member, confirm));
+        const opening = checked(await write(owner, confirm));
+        same(checked(await write(owner, confirm)), opening);
+        const create = {
+          action: "createIncome",
+          ...payment(),
+          date: proposal.date,
+        };
+        const receipt = checked(await write(member, create));
+        same(checked(await write(member, create)), receipt);
+        const query = { view: "statement", month: "2024-05", page: 1 };
+        const view = checked(await read(owner, query));
+        assert.ok(view.cashCents === "14500");
+        assert.ok(view.statement.rows[0].author.startsWith("member "));
+        assert.ok(view.statement.rows[0].description === null);
+        const known = {
+          ...query,
+          household: target,
+          pageUserId: owner.id,
+          revision: view.revision,
+          today: view.today,
+        };
+        same(await read(owner, { ...query, known }), { unchanged: true });
+        const self = checked(await read(member, { ...query, known }));
+        assert.ok(self.statement.rows[0].author === "you");
+        const edit = {
+          ...create,
+          action: "updateIncome",
+          requestId: uuid(),
+          expectedVersion: receipt.version,
+          kind: "salary",
+          cents: "16000",
+        };
+        const edited = checked(await write(owner, edit));
+        assert.equal(
+          (await write(owner, { ...edit, requestId: uuid() })).error?.code,
+          "PT409",
+        );
+        const changed = checked(await read(owner, { ...query, known }));
+        assert.ok(changed.statement.salaryCents === "16000");
+        const deletion = {
+          action: "deleteIncome",
+          id: create.id,
+          requestId: uuid(),
+          expectedVersion: edited.version,
+        };
+        assert.ok(checked(await write(member, deletion)).version === null);
+        const summary = checked(await read(member, { view: "summary" }));
+        assert.ok(summary.cashCents === "-500");
+        denied(await read(stranger, query));
       },
     );
 
