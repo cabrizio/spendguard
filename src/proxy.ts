@@ -26,6 +26,7 @@ export const config = {
     "/budget/:path*",
     "/expenses",
     "/account",
+    "/account/import",
     "/invitations",
     "/invitations/accept",
     "/auth",

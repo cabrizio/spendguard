@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { hash } from "node:crypto";
-import { existsSync } from "node:fs";
+import { parsePdfLayout } from "../src/lib/cash-flow/pdf-layouts.ts";
+import { sourceToken } from "../src/lib/cash-flow/pdf-source.ts";
 import { test } from "node:test";
 import { fixtureNames, generatePdf } from "./fixtures/cash-flow/generate.mjs";
 
@@ -169,16 +170,35 @@ test("file rejection inputs exercise different failure modes", () => {
   assert.ok(!generatePdf("malformed").includes("%%EOF"));
 });
 
-// T034 provisional boundary. Keep the tests active as soon as the module
-// exists. Import failures, missing exports and bad results must then fail CI.
-const layouts = new URL("../src/lib/cash-flow/pdf-layouts.ts", import.meta.url);
+test("source tokens bind the household, document and original position", async () => {
+  const home = crypto.randomUUID();
+  const file = await crypto.subtle.digest("SHA-256", generatePdf("identical"));
+  const changed = await crypto.subtle.digest(
+    "SHA-256",
+    generatePdf("statement"),
+  );
+  const position = { page: 1, ordinal: 1 };
+  const token = await sourceToken(home, file, "statement", position);
+  assert.ok(/^[0-9a-f]{64}$/.test(token));
+  assert.ok(
+    token ===
+      (await sourceToken(home.toUpperCase(), file, "statement", {
+        ...position,
+        cents: "800",
+      })),
+  );
+  const others = await Promise.all([
+    sourceToken(home, changed, "statement", position),
+    sourceToken(crypto.randomUUID(), file, "statement", position),
+    sourceToken(home, file, "statement", { page: 2, ordinal: 1 }),
+    sourceToken(home, file, "statement", { page: 1, ordinal: 2 }),
+    sourceToken(home, file, "receipt", position),
+  ]);
+  assert.equal(new Set([token, ...others]).size, 6);
+});
+
 function layoutTest(name, check) {
-  test(name, async (t) => {
-    if (!existsSync(layouts) && process.env.PDF_REVIEW_STRICT !== "1") {
-      t.todo("Awaiting the T034 layout parser");
-      return;
-    }
-    const { parsePdfLayout } = await import(layouts);
+  test(name, () => {
     const parse = (fixture, kind = "statement") =>
       parsePdfLayout({ kind, today, pages: pages(fixture) });
     check(parse);

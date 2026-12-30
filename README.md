@@ -11,6 +11,8 @@ Review spending by category and see where you’re over budget. Private expenses
 and balances persist across reloads. Owners can invite household members by
 email, revoke pending links and remove access. [Account statements](#track-household-cash)
 show salary, other income, purchases and the running household balance.
+Members can [review PDF statements and receipts](#import-a-bank-statement-or-receipt)
+and confirm selected transactions together.
 
 ## Run locally
 
@@ -93,20 +95,34 @@ on Households, Expenses and Account uses the same [snapshot](src/app/account/sna
 and [refresh hook](src/components/use-account-snapshot.ts). It refreshes
 after saves and checks every two seconds for changes by other members.
 
-T025 adds [25 synthetic PDF fixtures](tests/fixtures/cash-flow/generate.mjs)
-for statement and receipt reviews. Run `node --test tests/pdf-review.test.mjs`
-to check the generated files. Six fixture tests run now. Seven parser tests
-report TODO until T034 adds the layout parser. See the
-[fixture guide](specs/002-household-cash-flow/quickstart.md#synthetic-pdf-fixtures)
-to generate local examples. PDF imports and forecasting are still in development.
+### Import a bank statement or receipt
 
-T026–T028 add [import tests](specs/002-household-cash-flow/quickstart.md#import-tests-before-implementation)
-for duplicate detection, atomic saves, concurrent requests, access loss and
-private browser previews. T029 implements household matching. Run
-`node --test tests/cash-import.test.mjs` to check permissions and duplicate
-detection. Five confirmation scenarios report TODO until T030. The standalone
-races, HTTP contracts and browser scenarios still require the confirmation
-function and import routes. T038 will add them to the live suite.
+From **Account**, choose **Import PDF** and select the document type.
+Use an unencrypted, text-based USD PDF with a horizontal Date, Description,
+Debit and Credit grid on each statement page, or a single-page receipt
+with a merchant, date and final paid total. Scans and arbitrary layouts are
+unsupported. The reader stops at 10 MiB, 50 pages, 500 rows or 30 seconds.
+
+Check the date, description and amount on each row. Assign a category to purchases and
+choose Salary or Extra income for credits. Use **Include** to select each
+entry. A possible duplicate starts unchecked. Choose **Record as distinct**
+only for a separate transaction. Already imported rows stay excluded.
+Check the selected count and cash change before **Confirm import**. If the
+response is lost, **Retry** sends the same reviewed command safely.
+
+PDF.js 6.5.438 loads on file selection. The dev and build scripts copy its
+matching worker to the same origin. PDF bytes, filenames and raw page text
+stay on the device. Duplicate checks send only scoped row keys,
+dates, directions and cents. Only confirmed rows are shared with the household.
+Cancel or leave the review to discard the preview.
+
+Run `npm run test:pdf` for the offline [fixture and import checks](specs/002-household-cash-flow/quickstart.md#import-tests).
+With local Supabase and `npm run dev:local` running, use `npm run test:imports`
+for races, HTTP contracts and browser checks. These also run in
+`npm run test:live`. Use the [synthetic PDF guide](specs/002-household-cash-flow/quickstart.md#synthetic-pdf-fixtures)
+for examples. Forecasting is still in development.
+
+### Spec Kit
 
 GitHub Spec Kit 1.5.1 is initialized with Codex skills in .agents/skills and
 Bash scripts in .specify. Install the matching CLI with
@@ -127,7 +143,8 @@ For an existing local stack, review the [cash state](supabase/migrations/2026122
 [cash entries](supabase/migrations/20261229000300_cash_entries.sql),
 [cash writes](supabase/migrations/20261229000400_cash_writes.sql),
 [cash snapshots](supabase/migrations/20261229000500_cash_snapshot.sql)
-and [import sources](supabase/migrations/20261229000600_import_sources.sql)
+[import sources](supabase/migrations/20261229000600_import_sources.sql)
+and [import confirmation](supabase/migrations/20261229000700_confirm_import.sql)
 migrations, then run `npx supabase migration up --local` and `npm run db:check`.
 The first migration backfills purchases by creation time and ID within each
 household. Household access now requires a confirmed email. The second stores
@@ -160,6 +177,11 @@ The sixth migration adds `import_matches`. Verified members can check up to
 a row as already imported, even after the original entry changes or is deleted.
 A shared date, direction and amount flags a possible match in the household
 ledger or within the same file. Matching includes entries before the opening date.
+
+The seventh migration adds `confirm_import`. It locks the household, verifies
+membership again, checks for a successful retry and validates the review against
+current activity. Claims, ledger rows and the receipt commit together. A stale
+review requires another match check. A failed batch leaves the balance unchanged.
 
 Use `loadCashSnapshot` to read a summary or statement and `runCashCommand`
 to preview or save an opening and manage income. Both use the caller’s

@@ -156,16 +156,14 @@ The [generator](../../tests/fixtures/cash-flow/generate.mjs) writes about
 ```sh
 node --test tests/pdf-review.test.mjs
 fixture_dir="$(mktemp -d)"
-node tests/fixtures/cash-flow/generate.mjs "$fixture_dir"
+npm run fixtures:pdf -- "$fixture_dir"
 ls "$fixture_dir"
 ```
 
-Six tests check the bytes, PDF structure and positioned text. Seven more
-specify the T034 layout parser's output and rejection behavior. They report
-TODO only while `src/lib/cash-flow/pdf-layouts.ts` is absent. Run
-`PDF_REVIEW_STRICT=1 node --test tests/pdf-review.test.mjs` to fail on a
-missing parser. The tests read the generator's fixed text operators.
-Browser tests will exercise actual worker extraction and file rejection.
+Six tests check the bytes, PDF structure and positioned text. Seven check
+layout parsing and rejection. Another checks that tokens change with source
+position, file and household while staying stable across edits. The browser
+suite exercises the installed PDF.js worker with the same documents.
 
 | Fixtures | What to check |
 | --- | --- |
@@ -176,49 +174,26 @@ Browser tests will exercise actual worker extraction and file rejection.
 | `locked`, `encrypted-empty-password`, `image-only`, `malformed` | Reject both encrypted documents, the raster-only page and the damaged PDF. The generator reuses fixed encrypted receipt streams so repeated runs produce identical bytes. |
 | `bytes-10mib`, `oversized`, `pages-50`, `pages-51`, `rows-500`, `rows-501` | Check each limit and one unit beyond it. Reject excess without truncating. |
 
-### Import tests before implementation
+### Import tests
 
-T026–T028 define the expected behavior before the database functions,
-endpoints and review screen land. Use only a disposable local stack and
-the synthetic documents above. Run the embedded database suite with Node 24.
+Run `npm run test:pdf` with Node 24 for the embedded database, adapter,
+fixture and parser tests. A forced error on the second insert must roll
+back the first entry, claims, receipt and counters.
 
-```sh
-node --test tests/cash-import.test.mjs
-CASH_IMPORT_STRICT=1 node --test tests/cash-import.test.mjs
-```
+Start [local Supabase](../../README.md#local-supabase) and Mailpit, apply
+both import migrations and start `npm run dev:local`. Use a disposable
+local stack and synthetic documents. Run `npm run test:imports` for all
+three live suites, also included in `npm run test:live`.
 
-The purchase isolation check and five T029 scenarios must pass. These cover
-private claims, access removal, ledger and within-file matches, the 500-key
-limit and rejection of raw fields. Five confirmation checks report TODO
-until T030. Strict mode runs those checks even if the function is missing.
-Check that a forced database error on the second insert leaves no entries,
-claims, successful receipt or counter changes.
+| Command | Expected result |
+| --- | --- |
+| `npm run test:import-race` | Simultaneous claims save one batch. Identical retries return the same receipt. Removal blocks replay. |
+| `npm run test:import-contract` | Check authentication, limits, stale reviews, safe replies, raw field rejection and atomic confirmation. |
+| `npm run test:pdf-review` | Generate temporary fixtures, import in both orders, cancel, retry and recheck access. Verify worker shutdown, inclusive limits and browser privacy. The stalled worker test waits 30 seconds. |
 
-Start [local Supabase](../../README.md#local-supabase) and Mailpit for the
-race suite. Also run `npm run dev:local` for the HTTP and browser suites.
-
-```sh
-npm exec --offline --call="node --test tests/auth/import-race.mjs"
-python3 -B scripts/run-browser.py tests/auth/import_contract.py
-python3 -B scripts/run-browser.py tests/auth/pdf_review.py
-```
-
-- The three races require T030. Two callers claiming the same sources can
-  commit one batch. Identical retries return the same receipt. Removal can
-  win before the write or follow the complete batch. It always blocks replay.
-- The 11 HTTP contracts require T035 and T036. They check the account guard,
-  both 500-row limits, safe responses, raw field rejection and stale reviews.
-- The browser suite generates T025 files in a temporary directory. One control
-  checks the privacy observer on Account. The other 13 scenarios require T037
-  and its dependencies. Check that the previews clear on cancellation, scope
-  changes and access loss, including when a confirmation is already in flight.
-
-Before these steps land, expect missing RPCs (`PGRST202`) and HTTP 404s in
-the standalone suites. T038 will add them to `npm run test:live`.
-
-The [import contract](contracts/pdf-review.md) uses the matching function below.
-The confirmation signature remains provisional until T030. HTTP requests
-add `household` and `pageUserId`. Only the verified session determines the actor.
+The [import contract](contracts/pdf-review.md) uses the following functions.
+HTTP requests also carry `household` and `pageUserId`. Only the verified
+session determines the actor.
 
 | Database call | Input | Result |
 | --- | --- | --- |
@@ -233,7 +208,7 @@ The private claim records the household, token, original ledger kind
 
 Each reviewed row carries `id`, `sourceToken`, `date`, `cents`, `distinct`
 and `kind`. Expenses use `expense` with `payee` and `category`. Credits use
-`salary` or `extra` with an optional `description`. The browser tests assume a
+`salary` or `extra` with an optional `description`. The browser tests use a
 **Document type** selector, **PDF file** input and **Review entries** list.
 
 ## Local setup after implementation
@@ -294,7 +269,7 @@ each independent scenario.
 ## B. PDF review and races
 
 Use the [synthetic PDF fixtures](#synthetic-pdf-fixtures) for these checks
-once the import screens are available.
+in **Account → Import PDF**.
 
 - Preview, then cancel. Confirm no writes. Inspect the network without saving
   payloads. Expect a same-origin worker and only the permitted review keys.
@@ -312,7 +287,13 @@ once the import screens are available.
   malformed and over-limit files, cancellation during extraction and sign-out.
   Revoke membership mid-review. The next check clears the preview and a
   delayed confirmation fails. Verify no Cedar entries or metadata appear.
-  Repeat worker loading in the production build with local Supabase settings.
+  For the production check, stop the dev server and set the two public
+  Supabase variables from the local stack as described in the README.
+  Run `npm run build`, then `npm start -- --hostname 127.0.0.1 --port 3000`.
+  Run `npm run test:pdf-review -- PdfReview.test_worker_requests_and_browser_storage_keep_unselected_data_private`
+  in another terminal. Verify the worker URL is on the application origin
+  and check local app and database logs for fixture markers without printing
+  private fields or request bodies.
 
 ## C. Forecast
 

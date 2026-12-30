@@ -11,6 +11,7 @@ export default defineConfig([
     "dist/**",
     "build/**",
     "coverage/**",
+    "public/pdfjs/**",
     "**/*.min.js",
     "next-env.d.ts",
     ".specify/**",

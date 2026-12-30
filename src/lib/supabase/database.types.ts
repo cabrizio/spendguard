@@ -250,6 +250,10 @@ export type Database = {
     };
     Functions: {
       cash_snapshot: { Args: { query: Json; target: string }; Returns: Json };
+      confirm_import: {
+        Args: { command: Json; target: string };
+        Returns: Json;
+      };
       create_expense: {
         Args: {
           cents: number;
@@ -302,6 +306,7 @@ export type Database = {
           spent_cents: string;
         }[];
       };
+      import_matches: { Args: { query: Json; target: string }; Returns: Json };
       issue_invitation: {
         Args: { recipient: string; target: string; token_digest: string };
         Returns: string;

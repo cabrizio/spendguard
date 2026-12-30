@@ -14,4 +14,6 @@ const hooks = registerHooks({
 });
 export const { loadCashSnapshot, runCashCommand } =
   await import("../src/lib/supabase/cash-flow.ts");
+export const { matchImport, confirmImport } =
+  await import("../src/lib/supabase/cash-import.ts");
 hooks.deregister();

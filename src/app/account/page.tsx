@@ -77,7 +77,16 @@ export default async function Account({ searchParams }: PageProps<"/account">) {
         </Link>
         <SignOut />
       </header>
-      <h1 className="mb-5 text-3xl font-bold tracking-tight">Account</h1>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-bold tracking-tight">Account</h1>
+        <Link
+          prefetch={false}
+          href={"/account/import?household=" + home.id}
+          className="inline-flex min-h-11 items-center rounded-xl bg-secondary px-4 font-semibold text-primary"
+        >
+          Import PDF
+        </Link>
+      </div>
       <AccountTotal
         scope={{ ...input, household: home.id, pageUserId: user.id }}
         householdName={home.name}

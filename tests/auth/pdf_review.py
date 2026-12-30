@@ -354,16 +354,61 @@ class PdfReview(AccountFixture):
         for name in ("locked", "encrypted-empty-password", "image-only", "malformed",
                      "oversized", "pages-51", "rows-501", "foreign-statement", "missing-column"):
             with self.subTest(fixture=name):
-                self.page.get_by_label("Document type", exact=True).select_option(label="Bank statement")
+                encrypted = name in ("locked", "encrypted-empty-password")
+                self.page.get_by_label("Document type", exact=True).select_option(
+                    label="Receipt" if encrypted else "Bank statement")
                 self.file.set_input_files(self.files / (name + ".pdf"))
-                expect(self.page.get_by_role("main").get_by_role("alert")).to_be_visible()
+                alert = self.page.get_by_role("main").get_by_role("alert")
+                expect(alert).to_be_visible()
+                if encrypted:
+                    expect(alert).to_contain_text("Encrypted")
                 expect(self.rows).to_have_count(0)
                 expect(self.file).to_have_value("")
                 expect(self.file).to_be_enabled()
                 self.assertTrue(self.snapshot_now() == before)
                 self.page.reload()
 
+    def test_match_recheck_after_edits_and_concurrent_purchase(self):
+        self.receipt()
+        self.include(0, "Groceries")
+        expect(self.confirm).to_be_enabled()
+        self.expense(self.owner, self.home)
+        self.skipped(0)
+        self.field(0, "Record as distinct").check()
+        self.include(0, "Groceries")
+        with self.page.expect_response(APP + MATCH):
+            self.field(0, "Amount (USD)").fill("8.50")
+        expect(self.field(0, "Record as distinct")).to_have_count(0)
+        expect(self.field(0, "Include")).not_to_be_checked()
+        self.field(0, "Amount (USD)").fill("25.05")
+        self.skipped(0)
+        self.cancel.click()
+        self.assertTrue(self.snapshot_now()["cashCents"] == "-2505")
+
+    def test_inclusive_limits_keep_the_last_entry(self):
+        before = self.snapshot_now()
+        for name, count, kind, amount in [
+            ("bytes-10mib", 1, "Receipt", "25.05"),
+            ("pages-50", 50, "Bank statement", "50.00"),
+            ("rows-500", 500, "Bank statement", "500.00"),
+        ]:
+            with self.subTest(fixture=name):
+                with self.page.expect_response(APP + MATCH, timeout=30000) as matched:
+                    self.load(name, count, kind)
+                self.assertEqual(matched.value.status, 200)
+                self.assertEqual(len(matched.value.json()["results"]), count)
+                expect(self.field(count - 1, "Amount (USD)")).to_have_value(amount)
+                self.cancel.click()
+                expect(self.rows).to_have_count(0)
+                self.assertTrue(self.snapshot_now() == before)
+
     def test_cancel_during_worker_startup_discards_late_results(self):
+        self.check_stalled_worker(cancel=True)
+
+    def test_stalled_worker_stops_at_time_limit(self):
+        self.check_stalled_worker(cancel=False)
+
+    def check_stalled_worker(self, cancel):
         # Hold worker replies to make cancellation independent of host speed.
         self.page.add_init_script("""{
           const NativeWorker = window.Worker;
@@ -380,8 +425,13 @@ class PdfReview(AccountFixture):
         self.page.get_by_label("Document type", exact=True).select_option(label="Bank statement")
         with self.page.expect_worker(timeout=10000) as opened:
             self.file.set_input_files(self.files / "rows-500.pdf")
-        with opened.value.expect_event("close", timeout=10000):
-            self.cancel.click()
+        with opened.value.expect_event("close", timeout=35000):
+            if cancel:
+                self.cancel.click()
+            else:
+                expect(self.page.get_by_role("main").get_by_role("alert")).to_contain_text(
+                    "30 seconds", timeout=35000)
+
         expect(self.file).to_have_value("")
         expect(self.rows).to_have_count(0)
         self.assertTrue(traffic.workers == traffic.closed > 0)

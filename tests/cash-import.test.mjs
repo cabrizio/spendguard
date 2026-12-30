@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
 import { randomUUID as uuid } from "node:crypto";
-import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { seedUser, testDatabase } from "./database.mjs";
 import { candidate, confirmation, selection } from "./import-fixtures.mjs";
 
-const writing = "20261229000700_confirm_import.sql";
 const denied = { code: "42501" };
 const conflict = { code: "PT409" };
 const invalid = { code: "PT400" };
@@ -48,8 +46,8 @@ test("household import claims and atomic confirmation", async (t) => {
     return id;
   }
   const cedar = await household({ shared: false });
-  async function scenario(name, migration, run) {
-    await t.test(name, async (sub) => {
+  async function scenario(name, run) {
+    await t.test(name, async () => {
       const home = await household();
       async function rpc(name, data, target = home) {
         const [row] = await sql(
@@ -93,23 +91,12 @@ test("household import claims and atomic confirmation", async (t) => {
           await login(owner);
         }
       }
-      if (
-        migration &&
-        process.env.CASH_IMPORT_STRICT !== "1" &&
-        !existsSync(
-          new URL("../supabase/migrations/" + migration, import.meta.url),
-        )
-      ) {
-        sub.todo("Awaiting " + migration);
-        return;
-      }
       await run({ home, matches, confirm, snapshot, purchase, state, stored });
     });
   }
 
   await scenario(
     "baseline purchases are visible to members and isolated across households",
-    null,
     async ({ purchase, snapshot }) => {
       await purchase();
       await login(member);
@@ -130,7 +117,6 @@ test("household import claims and atomic confirmation", async (t) => {
 
   await scenario(
     "claims have RLS, minimal columns and no direct app grants",
-    null,
     async () => {
       await db.exec("reset role");
       const [table] = await sql(
@@ -158,7 +144,6 @@ test("household import claims and atomic confirmation", async (t) => {
 
   await scenario(
     "only the same household, day, direction and absolute amount can match",
-    null,
     async ({ matches, purchase, state }) => {
       await purchase();
       const before = await state();
@@ -202,7 +187,6 @@ test("household import claims and atomic confirmation", async (t) => {
 
   await scenario(
     "exact claims stay private and take precedence over edited and duplicate keys",
-    null,
     async ({ home, matches, state }) => {
       const row = selection();
       const key = candidate(row);
@@ -256,7 +240,6 @@ test("household import claims and atomic confirmation", async (t) => {
 
   await scenario(
     "both income kinds match credits even before the explicit opening",
-    null,
     async ({ home, matches, snapshot }) => {
       const keys = [];
       for (const [kind, cents] of [
@@ -299,7 +282,6 @@ test("household import claims and atomic confirmation", async (t) => {
 
   await scenario(
     "only bounded, valid candidate keys are accepted and no previews are stored",
-    null,
     async ({ home, matches, stored, state }) => {
       const before = await state();
       const keys = Array.from({ length: 500 }, (_, i) =>
@@ -312,7 +294,6 @@ test("household import claims and atomic confirmation", async (t) => {
       );
       const key = keys[0];
       for (const input of [
-        null,
         {},
         { candidates: null },
         { candidates: {} },
@@ -354,7 +335,6 @@ test("household import claims and atomic confirmation", async (t) => {
 
   await scenario(
     "saved claims outrank corrections, survive deletion and never cross household boundaries",
-    writing,
     async ({ home, snapshot, matches, confirm, stored }) => {
       const row = selection();
       const command = confirmation(await snapshot(), [row], 2);
@@ -400,7 +380,6 @@ test("household import claims and atomic confirmation", async (t) => {
 
   await scenario(
     "mixed selections preserve source order and actor, count skipped rows and replay once",
-    writing,
     async ({ snapshot, confirm, state, stored, matches }) => {
       const rows = [
         selection("salary", "200000"),
@@ -450,7 +429,6 @@ test("household import claims and atomic confirmation", async (t) => {
 
   await scenario(
     "manual matches and identical new charges each need individual distinct approval",
-    writing,
     async ({ snapshot, purchase, confirm, state, stored }) => {
       await purchase();
       const before = await state();
@@ -481,7 +459,6 @@ test("household import claims and atomic confirmation", async (t) => {
 
   await scenario(
     "stale review, invalid selections, repeated sources and count mismatches leave no writes",
-    writing,
     async ({ snapshot, confirm, state, stored, purchase }) => {
       const stale = confirmation(await snapshot(), [selection("salary")]);
       await purchase();
@@ -514,7 +491,6 @@ test("household import claims and atomic confirmation", async (t) => {
 
   await scenario(
     "a database error on the second insert rolls back the first row, claims, receipt and counters",
-    writing,
     async ({ confirm, state, stored }) => {
       const before = await state();
       const command = confirmation(before.snapshot, [

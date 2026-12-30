@@ -1,4 +1,4 @@
-// Provisional T029/T030 wire shapes shared by embedded and live database tests.
+// T029/T030 wire shapes shared by embedded and live database tests.
 import { randomBytes, randomUUID as uuid } from "node:crypto";
 
 export function selection(kind = "expense", cents = "2505") {

@@ -164,3 +164,80 @@ test("concurrent household imports through independent local sessions", async (t
     );
   });
 });
+
+// Quickstart B. Race both reviewers of the 20-row file after skipping the
+// two existing purchases, the transfer and the refund.
+test("two reviews of 20 candidates add exactly 16 entries even after replay", async () => {
+  await withCashFixtures(async ({ maple }) => {
+    const target = maple.id;
+    const actors = [api(maple.owner, target), api(maple.member, target)];
+    const prior = [
+      selection(),
+      {
+        ...selection("expense", "4000"),
+        date: "2024-04-10",
+        payee: "Bus",
+        category: "Transport",
+      },
+    ];
+    for (const row of prior)
+      checked(
+        await maple.owner.client.rpc("create_expense", {
+          target,
+          expense_id: row.id,
+          purchase_date: row.date,
+          expense_category: row.category,
+          merchant: row.payee,
+          cents: Number(row.cents),
+        }),
+      );
+    const rows = [
+      { ...selection("salary", "200000"), date: "2024-04-05" },
+      {
+        ...selection("extra", "15000"),
+        date: "2024-04-08",
+        description: "Freelance",
+      },
+      ...Array.from({ length: 14 }, (_, i) => ({
+        ...selection("expense", String((i + 1) * 100)),
+        date: "2024-04-12",
+        category: "Other",
+        payee: "Purchase " + (i + 1),
+      })),
+    ];
+    const commands = await Promise.all(
+      actors.map(async (actor) => {
+        const review = checked(await actor.match([...prior, ...rows]));
+        same(
+          review.results.map((r) => r.status),
+          ["possible", "possible", ...rows.map(() => "clear")],
+        );
+        return confirmation(
+          review,
+          rows.map((row) => ({ ...row, id: uuid() })),
+          20,
+        );
+      }),
+    );
+    const responses = await Promise.all(
+      actors.map((actor, i) => actor.confirm(commands[i])),
+    );
+    const winner = responses.findIndex((r) => !r.error);
+    assert.ok(winner >= 0);
+    const command = commands[winner];
+    same(checked(responses[winner]), {
+      requestId: command.requestId,
+      saved: 16,
+      skipped: 4,
+    });
+    assert.equal(responses[1 - winner].error?.code, "PT409");
+    const before = await actors[0].read();
+    same(before.statement.rows.length, 18);
+    same(before.cashCents, "197995");
+    same(
+      checked(await actors[winner].confirm(command)),
+      checked(responses[winner]),
+    );
+    same(await actors[0].read(), before);
+  });
+});
