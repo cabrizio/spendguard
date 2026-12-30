@@ -123,6 +123,8 @@ for races, HTTP contracts and browser checks. These also run in
 for examples. The [forecast calculation](src/lib/cash-flow/forecast.ts) and its
 [tests](tests/forecast.test.mjs) are in place and run with `npm test`. Salary
 expectations, forecast snapshots and the forecast screen are still in development.
+Their database and live [forecast tests](specs/002-household-cash-flow/quickstart.md#forecast-tests)
+are written ahead of the implementation.
 
 ### Spec Kit
 

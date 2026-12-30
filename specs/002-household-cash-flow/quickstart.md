@@ -211,6 +211,36 @@ and `kind`. Expenses use `expense` with `payee` and `category`. Credits use
 `salary` or `extra` with an optional `description`. The browser tests use a
 **Document type** selector, **PDF file** input and **Review entries** list.
 
+### Forecast tests
+
+`npm test` runs the [calculation tests](../../tests/forecast.test.mjs) and the
+embedded [history tests](../../tests/forecast-history.test.mjs). Each history
+scenario reports TODO until its T042 or T043 migration exists. Set
+`FORECAST_HISTORY_STRICT=1` to fail on a missing migration instead. The
+scenarios derive the window from the snapshot's `today`, so they follow the
+real local calendar.
+
+| Database call | Input | Result |
+| --- | --- | --- |
+| `set_expectation(target, command)` | `requestId`, `month` (`YYYY-MM`), nonnegative `cents` and `expectedVersion` (0 creates) | `requestId`, `key` (the household) and `version`. Owner only. A replay returns the first result. |
+| `cash_snapshot(target, query)` statement view | Unchanged | Adds `forecast` with `historyStart`, three source `months` with `expensesCents`, `current` month `salaryCents` and `expensesCents`, and `expectations.current` and `.next` with `month`, `cents` (null when unset) and `version` |
+
+The route turns these inputs into the six outputs with the
+[calculation](../../src/lib/cash-flow/forecast.ts). Its `forecast` field adds
+`current`, `target`, `sources`, `expectations`, `actuals` and each output as
+`cents` with ordered `missing` reasons.
+
+With `npm run dev:local` running, use
+`python3 -B scripts/run-browser.py tests/auth/forecast.py` for the
+[live checks](../../tests/auth/forecast.py). They cover `setExpectation`, the
+forecast snapshot and two browsers. They fail until T042–T046 are in place,
+and T046 registers them in `package.json`. The browser tests use a
+**Next month forecast** region, **Set expected salary for _Month YYYY_**
+buttons for the owner only, an **Expected salary (USD)** field, a
+**Save expected salary** button and the estimate labels **Estimated spending**,
+**Net change**, **Salary still due**, **Spending still to come**,
+**Estimated opening balance** and **Estimated closing balance**.
+
 ## Local setup after implementation
 
 Use Node 24, npm, Python 3.9+ with venv and pip, Docker and a disposable

@@ -102,8 +102,8 @@ an applied migration. Keep the public demo independent of private data.
 ### Tests first
 
 - [X] T039 [P] [US3] Cover all six US3 examples in `tests/forecast.test.mjs` with fixed calendar inputs, partial salary, extra income, missing and explicit zero values, overspending, large cent sums, rounding boundaries, leap February and year rollover.
-- [ ] T040 [P] [US3] Add database cases in `tests/forecast-history.test.mjs` for owner-only expectations, revision changes, stale versions, backdating, deletion, history predating the opening, empty covered months and incomplete periods. Verify no income or budget mutation.
-- [ ] T041 [P] [US3] Test `setExpectation` and forecast snapshot responses in `tests/auth/forecast.py` with two sessions. Cover omitted inputs, denied writes, changed periods, live corrections, filter independence, source month labels and shortfall text.
+- [X] T040 [P] [US3] Add database cases in `tests/forecast-history.test.mjs` for owner-only expectations, revision changes, stale versions, backdating, deletion, history predating the opening, empty covered months and incomplete periods. Verify no income or budget mutation.
+- [X] T041 [P] [US3] Test `setExpectation` and forecast snapshot responses in `tests/auth/forecast.py` with two sessions. Cover omitted inputs, denied writes, changed periods, live corrections, filter independence, source month labels and shortfall text.
 
 ### Implementation
 
