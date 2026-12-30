@@ -6,7 +6,7 @@ from uuid import uuid4
 from playwright.sync_api import expect, sync_playwright
 from browser import launch
 from budget import edit
-from households import create
+from households import budget_remaining, create, monthly_budget
 from session import sign_in
 
 
@@ -18,7 +18,7 @@ def prepare(browser):
     page.get_by_role("link", name="Manage limits").click()
     edit(page, "Groceries", "600")
     edit(page, "Transport", "100")
-    expect(page.get_by_text("$700.00", exact=True)).to_be_visible()
+    expect(monthly_budget(page).get_by_text("$700.00", exact=True)).to_be_visible()
     # Transfer the local session in memory only. Keep setup and mail out of history.
     cookies = context.cookies()
     context.close()
@@ -36,7 +36,7 @@ def run(check):
         page = context.new_page()
         page.goto(address)
         expect(page.get_by_role("heading", name="Maple")).to_be_visible()
-        expect(page.locator("dd")).to_have_text(["$0.00", "$700.00"])
+        expect(monthly_budget(page).locator("dd")).to_have_text(["$0.00", "$700.00"])
         print("Fresh trial household ready.", flush=True)
         today = datetime.now(timezone.utc).date().isoformat()
         if check:
@@ -46,7 +46,7 @@ def run(check):
             page.get_by_label("Payee").fill("Market")
             page.get_by_label("Amount (USD)").fill("25.05")
             page.get_by_role("button", name="Save expense").click()
-            expect(page.locator("dd").first).to_have_text("$674.95")
+            expect(budget_remaining(page)).to_have_text("$674.95")
         else:
             input("Run the timed task. Press Enter here only after stopping the timer. ")
 
@@ -61,7 +61,7 @@ def run(check):
             and items.locator("time").get_attribute("datetime") == today
             and "Groceries" in items.inner_text()
             and items.get_by_text("$25.05", exact=True).count() == 1
-            and page.locator("dd").first.inner_text() == "$674.95"
+            and budget_remaining(page).inner_text() == "$674.95"
         )
         if check:
             assert correct, "Synthetic fixture verification failed"

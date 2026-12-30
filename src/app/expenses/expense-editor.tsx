@@ -1,5 +1,16 @@
 "use client";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { useAccountSnapshot } from "@/components/use-account-snapshot";
+import {
+  createContext,
+  useContext,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { isPurchaseDate, money, parseExpense } from "@/lib/budget";
@@ -17,13 +28,26 @@ type Props = {
   filterCategory?: Purchase["category"];
 };
 
+type Draft = Props & { id: string };
+const OpenDialog = createContext<((draft: Draft) => void) | null>(null);
+
+// The server may refresh, remove or reorder the original list item during
+// editing. Preserve the draft and its expected version above that list.
+export function ExpenseDialogs({ children }: { children: ReactNode }) {
+  const [draft, setDraft] = useState<Draft | null>(null);
+  return (
+    <OpenDialog.Provider value={setDraft}>
+      {children}
+      {draft && <ExpenseDialog {...draft} onClose={() => setDraft(null)} />}
+    </OpenDialog.Provider>
+  );
+}
+
 export function ExpenseEditor(props: Props) {
   const { expense } = props;
-  const [id, setId] = useState<string | null>(null);
-  function open() {
-    setId(expense?.id ?? crypto.randomUUID());
-  }
-
+  const show = useContext(OpenDialog);
+  if (!show) throw new Error("Missing expense dialog provider");
+  const open = () => show({ ...props, id: expense?.id ?? crypto.randomUUID() });
   return (
     <>
       {expense ? (
@@ -40,7 +64,6 @@ export function ExpenseEditor(props: Props) {
           Add expense
         </Button>
       )}
-      {id && <ExpenseDialog {...props} id={id} onClose={() => setId(null)} />}
     </>
   );
 }
@@ -54,6 +77,14 @@ function ExpenseDialog({
   id,
   onClose,
 }: Props & { id: string; onClose: () => void }) {
+  const router = useRouter();
+  const {
+    scope,
+    canWrite,
+    afterSave,
+    denyAccess,
+    retry: refresh,
+  } = useAccountSnapshot();
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
   const cancel = useRef<HTMLButtonElement>(null);
@@ -63,7 +94,7 @@ function ExpenseDialog({
   const [deleting, setDeleting] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [retry, setRetry] = useState(false);
+  const [retry, setRetry] = useState<FormData | null>(null);
   const [conflict, setConflict] = useState(false);
 
   useEffect(() => {
@@ -76,8 +107,8 @@ function ExpenseDialog({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending || conflict) return;
-    const data = new FormData(event.currentTarget);
+    if (pending || conflict || !canWrite) return;
+    const data = retry ?? new FormData(event.currentTarget);
     const payee = String(data.get("payee") ?? "").trim();
     const amount = String(data.get("amount") ?? "").trim();
     const date = String(data.get("date") ?? "");
@@ -105,7 +136,12 @@ function ExpenseDialog({
     setInvalid("");
     setPending(true);
     setError("");
-    const key = { household, id, version: expense?.version };
+    const key = {
+      household,
+      pageUserId: scope.pageUserId,
+      id,
+      version: expense?.version,
+    };
     const body = deleting
       ? { ...key, action: "delete" }
       : {
@@ -123,33 +159,42 @@ function ExpenseDialog({
       signal: AbortSignal.timeout(20000),
     }).catch(() => null);
     if (response?.status === 204) {
-      // A fresh document also drops cached summaries for the original month.
+      afterSave(deleting ? "Expense deleted." : "Expense saved.");
+      dialog.current?.close();
       const destination = deleting ? month : date.slice(0, 7);
-      window.location.replace(
-        "/expenses?household=" +
+      if (scope.view === "summary") {
+        const url =
+          "/expenses?household=" +
           household +
           "&month=" +
           destination +
           (filterCategory && (deleting || category === filterCategory)
             ? "&category=" + filterCategory
-            : ""),
-      );
+            : "");
+        if (window.location.pathname + window.location.search !== url)
+          router.replace(url);
+      } else if (month !== destination) {
+        router.replace(
+          "/account?household=" +
+            household +
+            "&month=" +
+            destination +
+            "&page=1",
+        );
+      }
       return;
     }
     setPending(false);
-    if (
-      response?.status === 409 ||
-      response?.status === 403 ||
-      response?.status === 401
-    ) {
+    if (response?.status === 401 || response?.status === 403) {
+      denyAccess(response.status);
+    } else if (response?.status === 409) {
       setConflict(true);
-      setError(
-        "This expense or your access has changed. Reload before continuing.",
-      );
+      setError("This expense has changed. Reload before continuing.");
     } else if (response?.status === 400) {
+      setRetry(null);
       setError("Check the payee, amount, category and purchase date.");
     } else {
-      setRetry(true);
+      setRetry(data);
       setError(
         deleting
           ? "Deletion unconfirmed. Check your connection and retry."
@@ -181,6 +226,9 @@ function ExpenseDialog({
               ? "Edit expense"
               : "Add expense"}
         </h2>
+        <p className="text-sm text-muted-foreground">
+          Everyone in this household can see saved purchases.
+        </p>
         {deleting && expense ? (
           <p role="alert" className="wrap-anywhere">
             Remove <strong>{expense.payee}</strong> for{" "}
@@ -193,7 +241,7 @@ function ExpenseDialog({
               setInvalid("");
               if (!retry) setError("");
             }}
-            disabled={pending || conflict}
+            disabled={pending || conflict || !!retry}
             className="grid min-w-0 gap-3 text-sm font-medium"
           >
             <label>
@@ -260,7 +308,7 @@ function ExpenseDialog({
           </p>
         )}
         <div className="flex flex-wrap items-center justify-end gap-2">
-          {expense && !deleting && !conflict && (
+          {expense && !deleting && !conflict && !retry && (
             <Button
               disabled={pending}
               type="button"
@@ -269,7 +317,7 @@ function ExpenseDialog({
               onClick={() => {
                 setDeleting(true);
                 setError("");
-                setRetry(false);
+                setRetry(null);
               }}
             >
               <Trash2 />
@@ -286,13 +334,20 @@ function ExpenseDialog({
             Cancel
           </Button>
           {conflict ? (
-            <Button type="button" onClick={() => window.location.reload()}>
+            <Button
+              type="button"
+              onClick={() => {
+                dialog.current?.close();
+                refresh();
+                router.refresh();
+              }}
+            >
               Reload
             </Button>
           ) : (
             <Button
               variant={deleting ? "destructive" : "default"}
-              disabled={pending}
+              disabled={pending || !canWrite}
               type="submit"
             >
               {pending ? progress : retry ? "Retry" : action}

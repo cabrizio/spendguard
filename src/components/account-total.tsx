@@ -1,6 +1,11 @@
 "use client";
 
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Wallet } from "lucide-react";
@@ -17,6 +22,7 @@ type Props = {
   scope: AccountScope;
   householdName: string;
   initial: CashSnapshot | null;
+  heading?: ReactNode;
   children?: ReactNode;
 };
 
@@ -34,7 +40,13 @@ export function AccountTotal(props: Props) {
   return <AccountView key={key} {...props} />;
 }
 
-function AccountView({ scope, householdName, initial, children }: Props) {
+function AccountView({
+  scope,
+  householdName,
+  initial,
+  heading,
+  children,
+}: Props) {
   const router = useRouter();
   const [store] = useState(() =>
     createAccountStore(scope, initial, () => router.refresh()),
@@ -45,6 +57,12 @@ function AccountView({ scope, householdName, initial, children }: Props) {
     store.getSnapshot,
   );
   const { status, snapshot, hidden } = state;
+  const [notice, setNotice] = useState("");
+  useEffect(() => {
+    if (!notice) return;
+    const timeout = setTimeout(() => setNotice(""), 4000);
+    return () => clearTimeout(timeout);
+  }, [notice]);
 
   if (status === "denied" || status === "signed-out") {
     const signedOut = status === "signed-out";
@@ -63,25 +81,31 @@ function AccountView({ scope, householdName, initial, children }: Props) {
   }
 
   const failed = status === "stale" || status === "unavailable";
-  let message = "";
+  let message = notice;
   if (failed) {
-    message = snapshot && !hidden
-      ? "This balance is stale. Refresh before saving."
-      : "Account unavailable. Check your connection and retry.";
+    message =
+      snapshot && !hidden
+        ? "This balance is stale. Refresh before saving."
+        : "Account unavailable. Check your connection and retry.";
   } else if (hidden) message = "Checking account access…";
   else if (status === "loading") message = "Loading account…";
   else if (status === "refreshing") message = "Updating balance…";
   const view = {
+    scope,
     ...state,
     retry: store.retry,
-    afterSave: store.afterSave,
+    afterSave: (confirmation: string) => {
+      setNotice(confirmation);
+      store.afterSave();
+    },
     denyAccess: store.denyAccess,
   };
   return (
     <AccountContext.Provider value={view}>
+      {snapshot && !hidden && heading}
       <section
         aria-label="Account total"
-        className="rounded-3xl bg-[#103f32] p-5 text-white sm:p-7"
+        className="[&_:focus-visible]:outline-white rounded-3xl bg-[#103f32] p-5 text-white sm:p-7"
       >
         <div className="flex items-center gap-2 text-sm font-semibold text-[#d9efe4]">
           <Wallet size={18} aria-hidden="true" />
@@ -100,12 +124,15 @@ function AccountView({ scope, householdName, initial, children }: Props) {
               <p className="min-w-0 wrap-anywhere text-sm text-[#d9efe4]">
                 {householdName} · As of{" "}
                 <time dateTime={snapshot.today}>
-                  {new Date(snapshot.today + "T00:00:00Z").toLocaleDateString("en-US", {
-                    month: "short",
-                    day: "numeric",
-                    year: "numeric",
-                    timeZone: "UTC",
-                  })}
+                  {new Date(snapshot.today + "T00:00:00Z").toLocaleDateString(
+                    "en-US",
+                    {
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                      timeZone: "UTC",
+                    },
+                  )}
                 </time>
               </p>
               {scope.view === "summary" && (

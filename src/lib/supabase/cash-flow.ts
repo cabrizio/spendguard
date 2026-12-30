@@ -4,7 +4,8 @@ import { z } from "zod";
 import { parseWireCents } from "../cash-flow/input.ts";
 import {
   cashQuery,
-  cents,
+  preview,
+  receipt,
   date,
   incomeKind,
   openingCents,
@@ -62,17 +63,6 @@ export const cashCommand = z.discriminatedUnion("action", [
     expectedVersion: version.min(1),
   }),
 ]);
-const preview = z.strictObject({
-  ...stamp,
-  currentCents: cents,
-  proposedCents: cents,
-  version,
-});
-const receipt = z.strictObject({
-  key: uuid,
-  requestId: uuid,
-  version: version.min(1).nullable(),
-});
 export type CashCommand = z.infer<typeof cashCommand>;
 export type OpeningPreview = z.infer<typeof preview>;
 export type CashReceipt = z.infer<typeof receipt>;

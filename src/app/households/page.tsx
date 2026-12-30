@@ -1,3 +1,4 @@
+import { AccountSummary } from "@/components/account-summary";
 import Link from "next/link";
 import { Check, House, Plus, CalendarDays, Globe2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -31,7 +32,10 @@ function MonthlyTotals({
     },
   );
   return (
-    <section className="overflow-hidden rounded-3xl border bg-white">
+    <section
+      aria-label="Monthly budget"
+      className="overflow-hidden rounded-3xl border bg-white"
+    >
       <div
         className="bg-[#d9efe4] bg-[url(/valley.svg)] bg-cover bg-center h-32"
         aria-hidden
@@ -152,60 +156,71 @@ async function Workspace({ household, create }: Params) {
   if (!summary) return <Notice denied href="/households" />;
   const owner = active.owner_id === user.id;
   return (
-    <div className="grid items-start gap-6 md:grid-cols-[1fr_18rem]">
-      <div className="min-w-0">
-        <h2 className="wrap-anywhere text-2xl font-bold tracking-tight">
-          {active.name}
-        </h2>
-        <p className="mt-1 mb-5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-          <span className="rounded-full bg-secondary px-3 py-1 font-semibold text-secondary-foreground">
-            {owner ? "Owner" : "Member"}
-          </span>
-          <Globe2 size={16} />
-          <span className="wrap-anywhere">{active.time_zone}</span>
-        </p>
-        <MonthlyTotals
-          summary={summary}
-          owner={owner}
-          householdId={active.id}
-        />
-      </div>
-      <nav
-        aria-label="Switch household"
-        className="grid min-w-0 gap-2 rounded-3xl border bg-white p-4"
-      >
-        <h3 className="px-2 py-1 font-semibold">Households</h3>
-        {homes.map((home) => (
-          <Link
-            key={home.id}
-            href={householdUrl(home.id)}
-            prefetch={false}
-            aria-current={home.id === active.id ? "page" : undefined}
-            className="flex items-center gap-2 rounded-xl p-3 text-sm hover:bg-accent aria-[current=page]:bg-secondary aria-[current=page]:font-semibold"
-          >
-            <House size={17} className="shrink-0" />
-            <span className="wrap-anywhere">{home.name}</span>
-            {home.id === active.id && (
-              <Check size={17} className="ml-auto shrink-0" />
-            )}
-          </Link>
-        ))}
-        {owner && (
-          <Button asChild variant="outline" className="mt-2 h-11 rounded-xl">
-            <Link href={"/invitations?household=" + active.id} prefetch={false}>
-              <Users />
-              Manage access
+    <AccountSummary
+      home={active}
+      heading={
+        <div className="min-w-0">
+          <h2 className="wrap-anywhere text-2xl font-bold tracking-tight">
+            {active.name}
+          </h2>
+          <p className="mt-1 mb-5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <span className="rounded-full bg-secondary px-3 py-1 font-semibold text-secondary-foreground">
+              {owner ? "Owner" : "Member"}
+            </span>
+            <Globe2 size={16} />
+            <span className="wrap-anywhere">{active.time_zone}</span>
+          </p>
+        </div>
+      }
+    >
+      <div className="mt-5 grid items-start gap-6 md:grid-cols-[1fr_18rem]">
+        <div className="min-w-0">
+          <MonthlyTotals
+            summary={summary}
+            owner={owner}
+            householdId={active.id}
+          />
+        </div>
+        <nav
+          aria-label="Switch household"
+          className="grid min-w-0 gap-2 rounded-3xl border bg-white p-4"
+        >
+          <h3 className="px-2 py-1 font-semibold">Households</h3>
+          {homes.map((home) => (
+            <Link
+              key={home.id}
+              href={householdUrl(home.id)}
+              prefetch={false}
+              aria-current={home.id === active.id ? "page" : undefined}
+              className="flex items-center gap-2 rounded-xl p-3 text-sm hover:bg-accent aria-[current=page]:bg-secondary aria-[current=page]:font-semibold"
+            >
+              <House size={17} className="shrink-0" />
+              <span className="wrap-anywhere">{home.name}</span>
+              {home.id === active.id && (
+                <Check size={17} className="ml-auto shrink-0" />
+              )}
+            </Link>
+          ))}
+          {owner && (
+            <Button asChild variant="outline" className="mt-2 h-11 rounded-xl">
+              <Link
+                href={"/invitations?household=" + active.id}
+                prefetch={false}
+              >
+                <Users />
+                Manage access
+              </Link>
+            </Button>
+          )}
+          <Button className="mt-2 h-11 rounded-xl" asChild>
+            <Link href={householdUrl(active.id) + "&create=1"}>
+              <Plus />
+              New household
             </Link>
           </Button>
-        )}
-        <Button className="mt-2 h-11 rounded-xl" asChild>
-          <Link href={householdUrl(active.id) + "&create=1"}>
-            <Plus />
-            New household
-          </Link>
-        </Button>
-      </nav>
-    </div>
+        </nav>
+      </div>
+    </AccountSummary>
   );
 }
 

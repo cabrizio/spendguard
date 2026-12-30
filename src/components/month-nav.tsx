@@ -7,10 +7,12 @@ export function MonthNav({
   month,
   href,
   label,
+  maxMonth,
 }: {
   month: string;
   href: string;
   label: string;
+  maxMonth?: string;
 }) {
   const title = new Date(month + "-01T00:00:00Z").toLocaleDateString("en-US", {
     month: "long",
@@ -18,7 +20,7 @@ export function MonthNav({
     timeZone: "UTC",
   });
   const previous = adjacentMonth(month, -1);
-  const next = adjacentMonth(month, 1);
+  const next = maxMonth && month >= maxMonth ? null : adjacentMonth(month, 1);
 
   return (
     <nav aria-label={label} className="flex items-center justify-between gap-1">

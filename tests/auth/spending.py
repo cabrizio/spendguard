@@ -5,7 +5,7 @@ from uuid import uuid4
 from playwright.sync_api import expect, sync_playwright
 from browser import launch
 from budget import edit, share_fixture
-from households import create
+from households import budget_remaining, create, monthly_budget
 from session import APP, sign_in
 
 
@@ -21,7 +21,7 @@ def category_row(page, category):
 
 
 def summary(page):
-    return page.locator('[aria-live="polite"]').filter(has_text="Monthly budget")
+    return monthly_budget(page)
 
 
 def exercise(browser):
@@ -70,7 +70,7 @@ def exercise(browser):
     expect(selected).to_have_attribute("aria-current", "page")
     expect(entries.get_by_role("listitem")).to_have_count(25)
     expect(entries).not_to_contain_text("Bus")
-    expect(member.get_by_text("Groceries spent", exact=False)).to_contain_text("$610.00")
+    expect(member.get_by_role("region", name="Monthly purchases").get_by_text("Groceries spent", exact=False)).to_contain_text("$610.00")
     expect(summary(member)).to_contain_text("$712.51 spent")
     member.get_by_role("link", name="Older expenses").click()
     expect(entries).to_contain_text("First market")
@@ -78,7 +78,7 @@ def exercise(browser):
     expect(entries.get_by_role("listitem")).to_have_count(1)
     for detail in ["First market", "Apr 1", "Added by owner", "$585.00"]:
         expect(entries).to_contain_text(detail)
-    expect(member.get_by_text("Groceries spent", exact=False)).to_contain_text("$610.00")
+    expect(member.get_by_role("region", name="Monthly purchases").get_by_text("Groceries spent", exact=False)).to_contain_text("$610.00")
     expect(summary(member)).to_contain_text("$12.51 over")
     expect(category_row(member, "Groceries")).to_contain_text("$10 over")
     assert member.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -103,7 +103,7 @@ def exercise(browser):
     expect(member.get_by_role("heading", name="Expenses", exact=True)).to_be_visible()
     expect(entries.get_by_role("listitem")).to_have_count(1)
     expect(entries).to_contain_text("Bus")
-    expect(member.locator("dd").first).to_have_text("-$12.51")
+    expect(budget_remaining(member)).to_have_text("-$12.51")
     member.get_by_role("button", name="Add expense").click()
     expect(member.get_by_role("dialog").get_by_label("Category")).to_have_value("Transport")
     member.keyboard.press("Escape")

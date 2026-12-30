@@ -23,7 +23,8 @@ type State = {
 };
 
 export type AccountView = State & {
-  afterSave: () => void;
+  scope: AccountScope;
+  afterSave: (confirmation: string) => void;
   retry: () => void;
   denyAccess: (status: 401 | 403) => void;
 };

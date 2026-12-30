@@ -30,7 +30,10 @@
     "test:accessibility": "python3 -B scripts/run-browser.py tests/auth/accessibility.py",
     "test:browser-setup": "python3 -B -m unittest discover -s tests/auth -p test_browser.py",
     "test:cash-fixtures": "node --test tests/auth/cash-fixtures.test.mjs",
-    "test:live": "npm run test:browser-setup && npm run db:check && npm run test:cash-fixtures && npm run test:authorization && npm run test:auth && npm run test:households && npm run test:budget && npm run test:ledger && npm run test:expenses && npm run test:invitations && npm run test:spending && npm run test:accessibility",
+    "test:cash-ledger": "node --test tests/auth/cash-ledger.mjs",
+    "test:account-contract": "python3 -B scripts/run-browser.py tests/auth/account_contract.py",
+    "test:account": "python3 -B scripts/run-browser.py tests/auth/account.py",
+    "test:live": "npm run test:browser-setup && npm run db:check && npm run test:cash-fixtures && npm run test:cash-ledger && npm run test:authorization && npm run test:auth && npm run test:households && npm run test:budget && npm run test:ledger && npm run test:expenses && npm run test:invitations && npm run test:spending && npm run test:account-contract && npm run test:account && npm run test:accessibility",
     "trial": "python3 -B scripts/run-browser.py tests/auth/usability.py",
     "trial:score": "node scripts/score-trial.mjs",
     "check:release": "npm run spec:check && npm run check && npm run test:live && npm run trial:score"

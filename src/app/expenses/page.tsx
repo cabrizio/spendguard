@@ -1,3 +1,5 @@
+import { AccountSummary } from "@/components/account-summary";
+import { ExpenseDialogs } from "./expense-editor";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { MonthNav } from "@/components/month-nav";
@@ -53,54 +55,67 @@ export default async function Expenses({
         </Link>
         <SignOut />
       </header>
-      <h1 className="wrap-anywhere text-2xl font-bold tracking-tight sm:text-3xl">
-        {home.name}
-      </h1>
-      <p className="mt-1 wrap-anywhere text-sm text-muted-foreground">
-        {owner ? "Owner" : "Member"} · {home.time_zone}
-      </p>
-      <section className="mt-5 rounded-3xl bg-[#d9efe4] p-5 text-[#103f32] sm:p-7">
-        <MonthNav month={month} href={href} label="Expense month" />
-        <dl className="mt-5 grid grid-cols-2 gap-4 text-center">
-          <div className="col-span-2">
-            <dt className="text-sm font-medium">Remaining</dt>
-            <dd
-              className={
-                "mt-1 wrap-anywhere text-3xl font-semibold tracking-tight sm:text-4xl " +
-                (remaining < 0n ? "text-destructive" : "")
-              }
-            >
-              {money(remaining)}
-            </dd>
-            {remaining < 0n && (
-              <dd className="mt-1 wrap-anywhere text-sm font-semibold text-destructive">
-                {spendingStatus(planned, spent).label}
-              </dd>
-            )}
+      <AccountSummary
+        home={home}
+        heading={
+          <div className="mb-5">
+            <h1 className="wrap-anywhere text-2xl font-bold tracking-tight sm:text-3xl">
+              {home.name}
+            </h1>
+            <p className="mt-1 wrap-anywhere text-sm text-muted-foreground">
+              {owner ? "Owner" : "Member"} · {home.time_zone}
+            </p>
           </div>
-          <div className="border-r border-primary/20">
-            <dt className="text-sm">Spent</dt>
-            <dd className="wrap-anywhere font-semibold sm:text-xl">
-              {money(spent)}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-sm">
-              <Link
-                className="underline underline-offset-2"
-                href={"/budget" + monthQuery + filter}
-                prefetch={false}
+        }
+      >
+        <section
+          aria-label="Monthly budget"
+          className="mt-5 rounded-3xl bg-[#d9efe4] p-5 text-[#103f32] sm:p-7"
+        >
+          <MonthNav month={month} href={href} label="Expense month" />
+          <dl className="mt-5 grid grid-cols-2 gap-4 text-center">
+            <div className="col-span-2">
+              <dt className="text-sm font-medium">Budget remaining</dt>
+              <dd
+                className={
+                  "mt-1 wrap-anywhere text-3xl font-semibold tracking-tight sm:text-4xl " +
+                  (remaining < 0n ? "text-destructive" : "")
+                }
               >
-                Budget
-              </Link>
-            </dt>
-            <dd className="wrap-anywhere font-semibold sm:text-xl">
-              {money(planned)}
-            </dd>
-          </div>
-        </dl>
-      </section>
-      <ExpenseList ledger={ledger} route="/expenses" />
+                {money(remaining)}
+              </dd>
+              {remaining < 0n && (
+                <dd className="mt-1 wrap-anywhere text-sm font-semibold text-destructive">
+                  {spendingStatus(planned, spent).label}
+                </dd>
+              )}
+            </div>
+            <div className="border-r border-primary/20">
+              <dt className="text-sm">Spent</dt>
+              <dd className="wrap-anywhere font-semibold sm:text-xl">
+                {money(spent)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm">
+                <Link
+                  className="underline underline-offset-2"
+                  href={"/budget" + monthQuery + filter}
+                  prefetch={false}
+                >
+                  Budget
+                </Link>
+              </dt>
+              <dd className="wrap-anywhere font-semibold sm:text-xl">
+                {money(planned)}
+              </dd>
+            </div>
+          </dl>
+        </section>
+        <ExpenseDialogs key={monthQuery + filter + ledger.page}>
+          <ExpenseList ledger={ledger} route="/expenses" />
+        </ExpenseDialogs>
+      </AccountSummary>
     </main>
   );
 }

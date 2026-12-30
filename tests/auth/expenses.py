@@ -5,7 +5,7 @@ from uuid import uuid4
 from playwright.sync_api import expect, sync_playwright
 from browser import launch
 from budget import edit, share_fixture
-from households import create
+from households import budget_remaining, create
 from session import APP, sign_in
 
 
@@ -14,7 +14,7 @@ def button(page, name):
 
 
 def balance(page, amount):
-    expect(page.locator("dd").first).to_have_text(amount)
+    expect(budget_remaining(page)).to_have_text(amount)
 
 
 def fill(page, payee, amount, date):

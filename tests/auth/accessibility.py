@@ -4,6 +4,7 @@ from uuid import uuid4
 
 from playwright.sync_api import expect, sync_playwright
 from browser import launch
+from households import budget_remaining
 from invitations import button, follow, read_invitation
 from session import APP, read_link
 
@@ -144,7 +145,7 @@ def exercise(browser):
     audit.scan(page, "expense validation")
     enter(page, "Amount (USD)", "25.05")
     activate(page, "Save expense")
-    expect(page.locator("dd").first).to_have_text("$674.95")
+    expect(budget_remaining(page)).to_have_text("$674.95")
     audit.scan(page, "expenses")
     activate(page, "Groceries", "link")
     expect(page.get_by_role("link", name="Clear filter")).to_be_visible()
@@ -162,11 +163,40 @@ def exercise(browser):
     activate(page, "Edit Market")
     enter(page, "Amount (USD)", "26")
     activate(page, "Save changes")
-    expect(page.locator("dd").first).to_have_text("$674.00")
+    expect(budget_remaining(page)).to_have_text("$674.00")
     activate(page, "Edit Market")
     activate(page, "Delete")
     activate(page, "Confirm deletion")
-    expect(page.locator("dd").first).to_have_text("$700.00")
+    expect(budget_remaining(page)).to_have_text("$700.00")
+
+    activate(page, "View statement", "link")
+    expect(page.get_by_role("region", name="Monthly statement")).to_be_visible()
+    audit.scan(page, "account")
+    activate(page, "Set opening balance")
+    enter(page, "Amount (USD)", "-5")
+    activate(page, "Preview")
+    expect(button(page, "Confirm opening balance")).to_be_visible()
+    audit.scan(page, "opening preview")
+    page.keyboard.press("Escape")
+    expect(button(page, "Set opening balance")).to_be_focused()
+    activate(page, "Add income")
+    enter(page, "Amount (USD)", "1.001")
+    activate(page, "Save income")
+    expect(dialog.get_by_label("Amount (USD)")).to_be_focused()
+    expect(dialog.get_by_label("Amount (USD)")).to_have_attribute("aria-invalid", "true")
+    audit.scan(page, "income validation")
+    enter(page, "Amount (USD)", "100")
+    enter(page, "Description", "Payroll")
+    activate(page, "Save income")
+    expect(button(page, "Edit Payroll")).to_be_visible()
+    expect(button(page, "Add income")).to_be_focused()
+    audit.scan(page, "statement entries")
+    activate(page, "Edit Payroll")
+    activate(page, "Delete")
+    expect(button(page, "Cancel")).to_be_focused()
+    audit.scan(page, "income deletion")
+    page.keyboard.press("Escape")
+    expect(button(page, "Edit Payroll")).to_be_focused()
 
     activate(page, "Households", "link")
     activate(page, "Manage access", "link")

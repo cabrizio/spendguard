@@ -1,7 +1,7 @@
 # SpendGuard
 
 Keep your family budget under control. Explore a fictional household's monthly
-limits, add sample expenses and see what remains. This scaffold uses Next.js
+limits, add sample expenses and see what remains. SpendGuard uses Next.js
 App Router, TypeScript, Tailwind CSS, shadcn/ui and Supabase.
 
 **Current scope.** The dashboard runs entirely in memory for June 2026.
@@ -9,7 +9,8 @@ Refresh resets sample changes. With Supabase enabled, sign in to create
 households, switch between them, plan category limits and record purchases.
 Review spending by category and see where you’re over budget. Private expenses
 and balances persist across reloads. Owners can invite household members by
-email, revoke pending links and remove access.
+email, revoke pending links and remove access. [Account statements](#track-household-cash)
+show salary, other income, purchases and the running household balance.
 
 ## Run locally
 
@@ -85,29 +86,13 @@ See the [implementation plan](specs/002-household-cash-flow/plan.md),
 [task list](specs/002-household-cash-flow/tasks.md),
 [data model](specs/002-household-cash-flow/data-model.md) and
 [validation guide](specs/002-household-cash-flow/quickstart.md).
-The shared prerequisites are complete through 002 T008. Existing purchases
-now have a stable household order and advance a revision on each saved
-change. T009 adds [ledger tests](tests/cash-ledger.test.mjs) for openings,
-income, corrections and monthly statements. T010 adds
-[live tests](tests/auth/cash-ledger.mjs) for competing writes, safe retries
-and household permissions. T011 adds [POST contract tests](tests/auth/account_contract.py)
-for account snapshots and writes. T012 adds [two-browser scenarios](tests/auth/account.py)
-for the six statement examples, shared updates and recovery after interruptions.
-T013 adds database storage for one optional opening balance per household
-and individual salary and extra income payments. T014 adds opening previews,
-confirmation and income writes through Supabase. T015 adds the database
-query for current cash and monthly statements. T016 connects these functions
-to the [server-side TypeScript adapters](src/lib/supabase/cash-flow.ts).
-T017 exposes [`POST /account/snapshot`](src/app/account/snapshot/route.ts)
-for authenticated household summaries and monthly statements.
-T018 adds [`POST /account/write`](src/app/account/write/route.ts) for
-opening balance previews, owner confirmations and income changes.
-T019 adds a reusable [Account total](src/components/account-total.tsx) and
-[refresh hook](src/components/use-account-snapshot.ts). They check for changes
-every two seconds, refresh after confirmed saves and block writes when the
-balance is stale. T020 and T022 will connect them to the app's pages.
-The first user-facing milestone covers manual entry and statements through T024.
-The Account screen, imports and forecasts are still pending.
+
+The first cash flow milestone (T001–T024) covers [manual entry and
+statements](src/app/account/page.tsx). The [Account total](src/components/account-total.tsx)
+on Households, Expenses and Account uses the same [snapshot](src/app/account/snapshot/route.ts)
+and [refresh hook](src/components/use-account-snapshot.ts). It refreshes
+after saves and checks every two seconds for changes by other members.
+PDF imports and forecasting are planned for later milestones.
 
 GitHub Spec Kit 1.5.1 is initialized with Codex skills in .agents/skills and
 Bash scripts in .specify. Install the matching CLI with
@@ -186,19 +171,19 @@ sessions after use. Synthetic accounts, households and test mail remain local.
 Run the standalone ledger and adapter suite against local Supabase.
 
 ```sh
-npm exec --offline --call='node --test tests/auth/cash-ledger.mjs'
+npm run test:cash-ledger
 ```
 
 Expect all seven scenarios to pass, including concurrent edits, stale opening
 reviews, typed command receipts and denied retries after membership removal.
 See the [validation guide](specs/002-household-cash-flow/quickstart.md#check-the-test-setup-now)
-for the expected results. T024 will add this suite to `npm run test:live`.
+for the expected results.
 
 With local Supabase and `npm run dev:local` running, check both account
 endpoints in another terminal.
 
 ```sh
-python3 -B scripts/run-browser.py tests/auth/account_contract.py
+npm run test:account-contract
 ```
 
 All 14 checks should pass. A new or changed view returns 200 with a full
@@ -212,17 +197,12 @@ accepts `previewOpening`, `setOpening`, `createIncome`, `updateIncome` and
 Retry an uncertain save with the same request ID and unchanged fields.
 A 409 means the caller must review the latest data before saving again.
 
-Run the feature 002 T012 browser suite against the same local services.
-
-```sh
-python3 -B scripts/run-browser.py tests/auth/account.py
-```
-
-The purchase check exercises a lost confirmation and a retry across two
-Chromium sessions. The other eleven scenarios currently fail at the missing
-`/account` page. See the [quickstart](specs/002-household-cash-flow/quickstart.md#two-browser-account-checks)
-for the focused command and timing checks. This suite leaves the feature 001
-usability trial and scorecard untouched.
+Run `npm run test:account` for the [two-browser suite](tests/auth/account.py).
+All 17 scenarios should pass, including the five-second refresh deadline,
+lost confirmations, pagination, stale drafts and access loss. See the
+[quickstart](specs/002-household-cash-flow/quickstart.md#two-browser-account-checks)
+for the timing checks. The ledger, contract and browser suites all run in
+`npm run test:live`.
 
 ## Local Supabase
 
@@ -323,11 +303,36 @@ Run `npm run test:spending` with local Supabase and `npm run dev:local` running.
 It creates a synthetic owner, member, household, limits and purchases to test
 overspending, zero limits and filtered pagination in Chromium.
 
+## Track household cash
+
+Choose **View statement** from Households or Expenses. **Account total**
+shows today's cash in the household’s time zone, even while you browse an
+earlier statement. Use the month arrows to see opening and closing balances,
+salary, extra income and expenses. Entries run from oldest to newest, with
+25 per page. Each row shows the balance after that transaction.
+
+1. Owners can choose **Set opening balance**, enter the amount before the
+   first transaction on the effective date, and select **Preview**. Review
+   the effect on today's cash before confirming. You can start below zero.
+   Without an opening, SpendGuard assumes $0.00 before the earliest entry.
+2. Choose **Add income** for each salary or extra payment. Enter a positive
+   USD amount, received date and optional description. **Save income**
+   shares it with the household. Choose **Add expense** to record a purchase.
+3. Choose **Edit** beside your entry to correct it or confirm deletion.
+   Owners can correct any entry. An earlier correction updates later balances.
+   If a save is unconfirmed, use **Retry** in the open dialog. If someone
+   else changed the entry, choose **Reload** and review their changes.
+
+A stale balance blocks saves until access and totals are verified again.
+An open draft survives a connection interruption. Signing out or losing
+household access clears the statement and draft.
+
 ## Record and review private expenses
 
 Choose **View expenses** from a household or monthly budget. Use the arrows
-to switch months. **Remaining** includes all purchases in that month, even
-when the list spans multiple pages. Select **Budget** to review limits.
+to switch months. **Budget remaining** subtracts every purchase that
+month from the planned limits, even when the list is filtered or paginated.
+Income and the opening balance only affect cash. Select **Budget** to review limits.
 
 Choose **Add expense**, enter a payee, positive USD amount, category and
 purchase date, then **Save expense**. Today follows the household’s time zone.

@@ -90,7 +90,10 @@ export default async function Budget({
       <p className="mt-1 wrap-anywhere text-sm text-muted-foreground">
         {owner ? "Owner" : "Member"} · {home.time_zone}
       </p>
-      <section className="mt-5 rounded-3xl bg-[#d9efe4] p-5 sm:p-7">
+      <section
+        aria-label="Monthly budget"
+        className="mt-5 rounded-3xl bg-[#d9efe4] p-5 sm:p-7"
+      >
         <MonthNav month={month} href={href} label="Budget month" />
         <div className="mt-5 text-center" aria-live="polite">
           <p className="text-sm font-medium">Monthly budget</p>

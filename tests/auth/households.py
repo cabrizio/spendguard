@@ -6,6 +6,17 @@ from browser import launch
 from session import APP, sign_in
 
 
+def monthly_budget(page):
+    # The budget stays on screen behind an open native purchase dialog.
+    return page.get_by_role("region", name="Monthly budget", exact=True, include_hidden=True)
+
+
+def budget_remaining(page):
+    return monthly_budget(page).locator("dl > div").filter(
+        has=page.get_by_text("Budget remaining", exact=True)
+    ).locator("dd").first
+
+
 def create(page, name, zone):
     page.get_by_label("Household name").fill(name)
     page.get_by_label("Time zone").select_option(zone)
@@ -13,7 +24,7 @@ def create(page, name, zone):
     expect(page.get_by_role("heading", name=name.strip(), exact=True)).to_be_visible()
     expect(page.get_by_text(zone, exact=True)).to_be_visible()
     expect(page.get_by_text("Owner", exact=True)).to_be_visible()
-    expect(page.get_by_text("$0.00", exact=True)).to_have_count(2)
+    expect(monthly_budget(page).get_by_text("$0.00", exact=True)).to_have_count(2)
     expect(page.get_by_text("Set category limits", exact=False)).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     return page.url
@@ -52,6 +63,8 @@ def exercise(browser):
         expect(other.get_by_text("This household is unavailable.", exact=False)).to_be_visible()
         expect(other.get_by_text("Maple")).to_have_count(0)
         expect(other.get_by_text("Cedar")).to_have_count(0)
+        expect(monthly_budget(other)).to_have_count(0)
+        expect(other.get_by_role("region", name="Account total")).to_have_count(0)
         expect(other.get_by_text("$0.00")).to_have_count(0)
 
 

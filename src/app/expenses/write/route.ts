@@ -39,6 +39,10 @@ export async function POST(request: NextRequest) {
   if (authError && (!authError.status || authError.status >= 500))
     return respond(503);
   if (!user?.email_confirmed_at) return respond(401);
+  // Current editors bind drafts to their original session. Older clients
+  // may omit this precondition. Only the verified session grants access.
+  if (body.pageUserId !== undefined && body.pageUserId !== user.id)
+    return respond(403);
 
   // The RPCs check membership, ownership, local dates and the stored version
   // under the caller's JWT. Never echo a database error or purchase details.

@@ -67,7 +67,7 @@ the verified user’s original household and selection.
 For T010 and T016, keep Supabase and Mailpit running. No Next.js server is required.
 
 ```sh
-npm exec --offline --call='node --test tests/auth/cash-ledger.mjs'
+npm run test:cash-ledger
 ```
 
 The suite creates its own sessions and uses the local Data API directly.
@@ -84,7 +84,7 @@ For T011, T017 and T018, start `npm run dev:local` with local Supabase and
 Mailpit running. In a second terminal run the account contract suite.
 
 ```sh
-python3 -B scripts/run-browser.py tests/auth/account_contract.py
+npm run test:account-contract
 ```
 
 Expect all 14 tests to pass. The runner signs two synthetic users in through
@@ -100,7 +100,7 @@ owner can confirm an opening. A changed revision or household day invalidates
 the preview. Members can correct their own payments and the owner can correct
 any payment without changing its author. Replaying a successful create or edit
 after deletion must return the original receipt and leave the payment deleted.
-T024 will add this suite to `npm run test:live`.
+The live suite includes both the ledger and contract checks.
 
 ### Account refresh
 
@@ -117,7 +117,7 @@ denial removes them along with the total.
 
 In editors, use `useAccountSnapshot()` to disable saves while `canWrite` is
 false. Keep the draft and its original version in editor state. Call
-`afterSave()` on confirmation and `denyAccess(status)` on a 401 or 403.
+`afterSave("Income saved.")` with the appropriate confirmation and `denyAccess(status)` on a 401 or 403.
 On a failed refresh, verify that Retry restores access only after a successful
 read. A suspended view stays hidden until the server rechecks access.
 
@@ -128,7 +128,7 @@ purchase check alone or run the entire suite.
 
 ```sh
 python3 -B scripts/run-browser.py tests/auth/account.py AccountBrowser.test_existing_two_browser_purchase_and_filter
-python3 -B scripts/run-browser.py tests/auth/account.py
+npm run test:account
 ```
 
 Two Chromium browsers sign in through Mailpit as an owner and a member.
@@ -137,14 +137,15 @@ household and an April 2024 grocery limit. The purchase check discards the
 successful response, verifies the purchase in the other browser, retries the
 same command and checks for duplicates and filter changes.
 
-Until T020 adds the Account page, eleven scenarios fail with HTTP 404.
-After T022, require all twelve scenarios to pass. The tests assume accessible
-names for the statement list and editor controls until those screens land.
+Require all 17 scenarios to pass. Check that the signed-out route redirects,
+an invalid month reveals no cash and page two retains the running balance.
+Preview a negative opening, lose its confirmation and retry. Check that an
+expense draft keeps its starting version and user after a remote edit.
 For confirmed saves, the writer must request a snapshot before the next
 two-second poll. Both views share one five-second deadline measured from
 the write response. The test checks that neither document was replaced.
 The suite also checks date-only edits, pending drafts, reconnects, sign-out
-in another tab and membership removal. T024 will add it to the live suite.
+in another tab and membership removal. It runs in `npm run test:live`.
 
 ## Local setup after implementation
 
@@ -162,9 +163,8 @@ npm run dev:local
 ```
 
 On this cloud host substitute `npm run db:cloud` for `npm run db:start`.
-Keep the server running. In another terminal run the following after adding
-002 coverage to the existing suites. The last command checks the separate
-001 fixture and records no human observations.
+Keep the server running. In another terminal run the combined checks.
+The last command checks the separate 001 fixture and records no human observations.
 
 ```sh
 npm run test:live

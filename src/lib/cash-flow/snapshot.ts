@@ -134,3 +134,15 @@ export function parseSnapshot(
   } else if (period) return null;
   return result.data;
 }
+
+export const preview = z.strictObject({
+  ...stamp,
+  currentCents: cents,
+  proposedCents: cents,
+  version,
+});
+export const receipt = z.strictObject({
+  key: uuid,
+  requestId: uuid,
+  version: version.min(1).nullable(),
+});
