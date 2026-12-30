@@ -1,11 +1,7 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
 import { mock, test } from "node:test";
+import { forecastNextMonth } from "../src/lib/cash-flow/forecast.ts";
 
-// T039 specifies the pure T044 forecast before it exists. Each case reports
-// TODO until src/lib/cash-flow/forecast.ts is added. FORECAST_STRICT=1 fails
-// on the missing module instead.
-//
 // Contract (data-model.md#forecast, FR-010–FR-012):
 //   forecastNextMonth({
 //     today,                   household local "YYYY-MM-DD", never the clock
@@ -19,18 +15,9 @@ import { mock, test } from "node:test";
 // output. Each of the six outputs is { cents, missing }: an amount with no
 // reasons, or null with reasons in the fixed order history, currentSalary,
 // nextSalary.
-const calculation = new URL("../src/lib/cash-flow/forecast.ts", import.meta.url);
-
 function forecastTest(name, check) {
-  test(name, async (t) => {
-    if (!existsSync(calculation) && process.env.FORECAST_STRICT !== "1") {
-      t.todo("Awaiting the T044 forecast calculation");
-      return;
-    }
-    const { forecastNextMonth } = await import(calculation);
-    // Inputs are frozen so a mutation of actuals or history throws.
-    await check((input) => forecastNextMonth(freeze(input)));
-  });
+  // Inputs are frozen so a mutation of actuals or history throws.
+  test(name, () => check((input) => forecastNextMonth(freeze(input))));
 }
 
 function freeze(value) {

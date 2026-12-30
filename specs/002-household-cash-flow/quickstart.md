@@ -300,8 +300,8 @@ in **Account → Import PDF**.
 Use a pure calculation fixture fixed at April 20, with January 1 activity.
 The [calculation tests](../../tests/forecast.test.mjs) cover all six US3
 examples, rounding, overspending, negative cash, exact large sums, year
-rollover and leap February. Run `node --test tests/forecast.test.mjs`. Each
-case reports TODO until T044 adds the module. `FORECAST_STRICT=1` fails instead.
+rollover and leap February against the pure
+[calculation](../../src/lib/cash-flow/forecast.ts). Run `node --test tests/forecast.test.mjs`.
 For the live run shift the example to the last three complete local months,
 using their first days, and replay the four Story 1 entries this month.
 

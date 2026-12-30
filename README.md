@@ -120,10 +120,9 @@ Run `npm run test:pdf` for the offline [fixture and import checks](specs/002-hou
 With local Supabase and `npm run dev:local` running, use `npm run test:imports`
 for races, HTTP contracts and browser checks. These also run in
 `npm run test:live`. Use the [synthetic PDF guide](specs/002-household-cash-flow/quickstart.md#synthetic-pdf-fixtures)
-for examples. Forecasting is still in development. T039 adds the
-[forecast calculation tests](tests/forecast.test.mjs). They run with `npm test`
-and report TODO until T044 adds `src/lib/cash-flow/forecast.ts`.
-Set `FORECAST_STRICT=1` to fail on the missing module instead.
+for examples. The [forecast calculation](src/lib/cash-flow/forecast.ts) and its
+[tests](tests/forecast.test.mjs) are in place and run with `npm test`. Salary
+expectations, forecast snapshots and the forecast screen are still in development.
 
 ### Spec Kit
 
