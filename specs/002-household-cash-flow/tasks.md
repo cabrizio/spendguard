@@ -80,7 +80,7 @@ an applied migration. Keep the public demo independent of private data.
 
 ### Implementation
 
-- [ ] T029 [US2] Add private claims with household isolation and the transient matching RPC in `supabase/migrations/20261229000600_import_sources.sql`. Distinguish exact claims from reviewable date, direction and amount matches. Apply [data-model.md](data-model.md#stored-records) for `private.import_sources.household_id`, `private.import_sources.source_token`, `private.import_sources.entry_kind` and `private.import_sources.entry_id`.
+- [X] T029 [US2] Add private claims with household isolation and the transient matching RPC in `supabase/migrations/20261229000600_import_sources.sql`. Distinguish exact claims from reviewable date, direction and amount matches. Apply [data-model.md](data-model.md#stored-records) for `private.import_sources.household_id`, `private.import_sources.source_token`, `private.import_sources.entry_kind` and `private.import_sources.entry_id`.
 - [ ] T030 [US2] Implement the [atomic confirmation protocol](contracts/pdf-review.md#post-accountimportconfirm) in `supabase/migrations/20261229000700_confirm_import.sql`. Lock and reauthorize, handle replay, validate every selection, recheck matches, claim sources and write in original order. Return saved and skipped counts and roll back all changes on failure.
 - [ ] T031 [US2] Apply the import migrations locally, regenerate `src/lib/supabase/database.types.ts` and add typed matching and confirmation adapters in `src/lib/supabase/cash-import.ts`.
 - [ ] T032 [US2] Review and pin PDF.js in `package.json` and `package-lock.json`. Prepare its matching versioned same-origin worker via `scripts/prepare-pdf-worker.mjs` before dev, dev:local and build. Ignore generated assets in `.gitignore`.

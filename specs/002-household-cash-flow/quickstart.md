@@ -187,9 +187,10 @@ node --test tests/cash-import.test.mjs
 CASH_IMPORT_STRICT=1 node --test tests/cash-import.test.mjs
 ```
 
-The existing purchase isolation check must pass. Two claim and matching
-checks become mandatory with the T029 migration. Five confirmation checks
-become mandatory with T030. Strict mode treats absent migrations as failures.
+The purchase isolation check and five T029 scenarios must pass. These cover
+private claims, access removal, ledger and within-file matches, the 500-key
+limit and rejection of raw fields. Five confirmation checks report TODO
+until T030. Strict mode runs those checks even if the function is missing.
 Check that a forced database error on the second insert leaves no entries,
 claims, successful receipt or counter changes.
 
@@ -215,14 +216,20 @@ python3 -B scripts/run-browser.py tests/auth/pdf_review.py
 Before these steps land, expect missing RPCs (`PGRST202`) and HTTP 404s in
 the standalone suites. T038 will add them to `npm run test:live`.
 
-The tests use these provisional names for the [import contract](contracts/pdf-review.md).
-The HTTP requests add `household` and `pageUserId` to the fields below.
-Only the verified session determines the actor.
+The [import contract](contracts/pdf-review.md) uses the matching function below.
+The confirmation signature remains provisional until T030. HTTP requests
+add `household` and `pageUserId`. Only the verified session determines the actor.
 
 | Database call | Input | Result |
 | --- | --- | --- |
 | `import_matches(target, query)` | `candidates` with `rowId`, `sourceToken`, `date`, `direction` and `cents` | `revision`, `today`, explicit `openingDate` or null, and `results` with `rowId` and `status` of `clear`, `possible` or `imported` |
 | `confirm_import(target, command)` | `requestId`, `revision`, `today`, `candidateCount` and ordered `rows` | `requestId`, `saved` and `skipped` |
+
+For matching, use a unique UUID per row, a 64-character lowercase hex source
+token, an ISO calendar date, `debit` or `credit` and positive integer cents as
+a decimal string. Results follow input order. The matching call writes nothing.
+The private claim records the household, token, original ledger kind
+(`expense`, `salary` or `extra`) and entry UUID at confirmation.
 
 Each reviewed row carries `id`, `sourceToken`, `date`, `cents`, `distinct`
 and `kind`. Expenses use `expense` with `payee` and `category`. Credits use

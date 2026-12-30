@@ -102,10 +102,11 @@ to generate local examples. PDF imports and forecasting are still in development
 
 T026–T028 add [import tests](specs/002-household-cash-flow/quickstart.md#import-tests-before-implementation)
 for duplicate detection, atomic saves, concurrent requests, access loss and
-private browser previews. Seven database scenarios report TODO until the
-T029–T030 migrations land. The standalone races, HTTP contracts and browser
-scenarios expose missing import functions and routes as failures. T038 will
-add them to the live suite after implementation.
+private browser previews. T029 implements household matching. Run
+`node --test tests/cash-import.test.mjs` to check permissions and duplicate
+detection. Five confirmation scenarios report TODO until T030. The standalone
+races, HTTP contracts and browser scenarios still require the confirmation
+function and import routes. T038 will add them to the live suite.
 
 GitHub Spec Kit 1.5.1 is initialized with Codex skills in .agents/skills and
 Bash scripts in .specify. Install the matching CLI with
@@ -124,8 +125,9 @@ For a new feature, use `$speckit-specify`, `$speckit-clarify`,
 For an existing local stack, review the [cash state](supabase/migrations/20261229000100_cash_state.sql),
 [request replay](supabase/migrations/20261229000200_cash_requests.sql),
 [cash entries](supabase/migrations/20261229000300_cash_entries.sql),
-[cash writes](supabase/migrations/20261229000400_cash_writes.sql)
-and [cash snapshots](supabase/migrations/20261229000500_cash_snapshot.sql)
+[cash writes](supabase/migrations/20261229000400_cash_writes.sql),
+[cash snapshots](supabase/migrations/20261229000500_cash_snapshot.sql)
+and [import sources](supabase/migrations/20261229000600_import_sources.sql)
 migrations, then run `npx supabase migration up --local` and `npm run db:check`.
 The first migration backfills purchases by creation time and ID within each
 household. Household access now requires a confirmed email. The second stores
@@ -152,6 +154,12 @@ month’s totals and 25 entries per page. Running balances include entries
 on earlier pages. Selecting an older month leaves today’s total unchanged.
 For example, an April closing balance of $2,574.95 carries through an
 empty May. A $5 June purchase lowers current cash to $2,569.95.
+
+The sixth migration adds `import_matches`. Verified members can check up to
+500 candidate keys without saving the preview. An exact source claim marks
+a row as already imported, even after the original entry changes or is deleted.
+A shared date, direction and amount flags a possible match in the household
+ledger or within the same file. Matching includes entries before the opening date.
 
 Use `loadCashSnapshot` to read a summary or statement and `runCashCommand`
 to preview or save an opening and manage income. Both use the caller’s

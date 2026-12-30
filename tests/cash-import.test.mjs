@@ -5,7 +5,6 @@ import { test } from "node:test";
 import { seedUser, testDatabase } from "./database.mjs";
 import { candidate, confirmation, selection } from "./import-fixtures.mjs";
 
-const matching = "20261229000600_import_sources.sql";
 const writing = "20261229000700_confirm_import.sql";
 const denied = { code: "42501" };
 const conflict = { code: "PT409" };
@@ -32,21 +31,23 @@ test("household import claims and atomic confirmation", async (t) => {
     await db.exec("set role authenticated");
     await sql("select set_config('request.jwt.claim.sub',$1,false)", [actor]);
   }
-  async function household() {
+  async function household({ shared = true } = {}) {
     await db.exec("reset role");
     const id = uuid();
     await sql(
       "insert into households(id,name,owner_id,time_zone) values ($1,'Maple',$2,'UTC')",
       [id, owner],
     );
-    await sql(
-      "insert into household_members(household_id,user_id) values ($1,$2)",
-      [id, member],
-    );
+    if (shared) {
+      await sql(
+        "insert into household_members(household_id,user_id) values ($1,$2)",
+        [id, member],
+      );
+    }
     await login(owner);
     return id;
   }
-  const cedar = await household();
+  const cedar = await household({ shared: false });
   async function scenario(name, migration, run) {
     await t.test(name, async (sub) => {
       const home = await household();
@@ -129,7 +130,7 @@ test("household import claims and atomic confirmation", async (t) => {
 
   await scenario(
     "claims have RLS, minimal columns and no direct app grants",
-    matching,
+    null,
     async () => {
       await db.exec("reset role");
       const [table] = await sql(
@@ -157,7 +158,7 @@ test("household import claims and atomic confirmation", async (t) => {
 
   await scenario(
     "only the same household, day, direction and absolute amount can match",
-    matching,
+    null,
     async ({ matches, purchase, state }) => {
       await purchase();
       const before = await state();
@@ -196,6 +197,158 @@ test("household import claims and atomic confirmation", async (t) => {
       assert.deepEqual(await state(), before);
       await login(outsider);
       await assert.rejects(matches(keys), denied);
+    },
+  );
+
+  await scenario(
+    "exact claims stay private and take precedence over edited and duplicate keys",
+    null,
+    async ({ home, matches, state }) => {
+      const row = selection();
+      const key = candidate(row);
+      const before = await state();
+      await db.exec("set role spendguard_cash_writer");
+      const claim = (target) =>
+        sql(
+          "insert into private.import_sources(household_id,source_token,entry_kind,entry_id) values ($1,$2,'expense',$3)",
+          [target, row.sourceToken, row.id],
+        );
+      await claim(home);
+      await assert.rejects(claim(home), { code: "23505" });
+      await login(member);
+      await assert.rejects(matches([key], cedar), denied);
+      const other = candidate(selection());
+      const result = await matches([key, other]);
+      assert.deepEqual(result, {
+        revision: before.snapshot.revision,
+        today: before.snapshot.today,
+        openingDate: null,
+        results: [
+          { rowId: key.rowId, status: "imported" },
+          { rowId: other.rowId, status: "possible" },
+        ],
+      });
+      assert.equal(
+        (await matches([{ ...key, cents: "11" }])).results[0].status,
+        "imported",
+      );
+      await login(owner);
+      assert.equal((await matches([key], cedar)).results[0].status, "clear");
+      assert.deepEqual(await state(), before);
+      await sql("select remove_member($1,$2)", [home, member]);
+      await login(member);
+      await assert.rejects(matches([key]), denied);
+      await db.exec("set role spendguard_cash_writer");
+      assert.deepEqual(await sql("select 1 from private.import_sources"), []);
+      await assert.rejects(claim(cedar), denied);
+      await db.exec("reset role");
+      const unverified = await seedUser(db, { verified: false });
+      await sql(
+        "insert into household_members(household_id,user_id) values ($1,$2)",
+        [home, unverified],
+      );
+      await login(unverified);
+      await assert.rejects(matches([key]), denied);
+      await db.exec("set role anon");
+      await assert.rejects(matches([key]), denied);
+    },
+  );
+
+  await scenario(
+    "both income kinds match credits even before the explicit opening",
+    null,
+    async ({ home, matches, snapshot }) => {
+      const keys = [];
+      for (const [kind, cents] of [
+        ["salary", "200000"],
+        ["extra", "15000"],
+      ]) {
+        const { id, date } = selection();
+        await sql("select create_income($1,$2)", [
+          home,
+          { requestId: uuid(), id, kind, date, cents },
+        ]);
+        keys.push(
+          candidate(selection(kind, cents)),
+          candidate(selection("expense", cents)),
+        );
+      }
+      const { revision, today } = await snapshot();
+      const date = "2024-04-02";
+      await sql("select set_opening($1,$2)", [
+        home,
+        {
+          requestId: uuid(),
+          revision,
+          today,
+          expectedVersion: 0,
+          date,
+          cents: "0",
+        },
+      ]);
+      await login(member);
+      const result = await matches(keys);
+      assert.equal(result.openingDate, date);
+      assert.equal(result.revision, (await snapshot()).revision);
+      assert.deepEqual(
+        result.results.map((r) => r.status),
+        ["possible", "clear", "possible", "clear"],
+      );
+    },
+  );
+
+  await scenario(
+    "only bounded, valid candidate keys are accepted and no previews are stored",
+    null,
+    async ({ home, matches, stored, state }) => {
+      const before = await state();
+      const keys = Array.from({ length: 500 }, (_, i) =>
+        candidate(selection("expense", String(i + 1))),
+      );
+      const { results } = await matches(keys);
+      assert.deepEqual(
+        results,
+        keys.map(({ rowId }) => ({ rowId, status: "clear" })),
+      );
+      const key = keys[0];
+      for (const input of [
+        null,
+        {},
+        { candidates: null },
+        { candidates: {} },
+        { candidates: [null] },
+        { candidates: [key], fileName: "private" },
+        { candidates: [...keys, candidate(selection())] },
+        { candidates: [key, { ...keys[1], rowId: key.rowId }] },
+      ]) {
+        await assert.rejects(
+          sql("select import_matches($1,$2)", [home, input]),
+          invalid,
+        );
+      }
+      for (const patch of [
+        { sourceToken: "short" },
+        { rowId: "bad" },
+        { date: "2024-02-30" },
+        { date: "04/01/2024" },
+        { direction: "refund" },
+        { cents: "01" },
+        { cents: "1000000000" },
+        { cents: "0" },
+        { cents: 1 },
+        { cents: "1.1" },
+        { date: null },
+        { rawText: "private" },
+      ]) {
+        await assert.rejects(matches([{ ...key, ...patch }]), invalid);
+      }
+      for (const field of Object.keys(key)) {
+        const incomplete = { ...key };
+        delete incomplete[field];
+        await assert.rejects(matches([incomplete]), invalid);
+      }
+      assert.deepEqual(await state(), before);
+      assert.deepEqual(await stored(), { claims: [], receipts: [] });
     },
   );
 
