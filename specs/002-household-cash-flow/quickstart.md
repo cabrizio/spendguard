@@ -55,6 +55,27 @@ one competing edit or opening confirmation succeeds, stale previews fail,
 deleted payments stay deleted on replay and removed users cannot recover
 a previous receipt. Missing tables or functions always fail this suite.
 
+For T011, start `npm run dev:local` with local Supabase and Mailpit running.
+In a second terminal run the session check alone or the complete suite.
+
+```sh
+python3 -B scripts/run-browser.py tests/auth/account_contract.py AccountContract.test_isolated_sessions_and_households
+python3 -B scripts/run-browser.py tests/auth/account_contract.py
+```
+
+The runner signs two synthetic users in through Mailpit, creates isolated
+UTC households in local PostgreSQL and sends requests with each browser's
+cookies. The session check uses the existing expense endpoint. Before T017
+and T018 the remaining ten tests fail on HTTP 404. After both routes land,
+require all eleven tests to pass. T024 will add them to the live suite.
+
+The tests use a provisional `known` object containing the previous request's
+`pageUserId`, `household`, `view`, applicable `month` and `page`, plus the
+returned `revision` and `today`. Expect a bodyless 204 only for an authorized,
+unchanged view. A changed scope requires a full 200 response. A stale page
+identity or revoked membership must return 403 even for retries. Check
+`private, no-store` on all responses, including errors.
+
 ## Local setup after implementation
 
 Use Node 24, npm, Python 3.9+ with venv and pip, Docker and a disposable

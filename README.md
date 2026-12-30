@@ -90,8 +90,9 @@ now have a stable household order and advance a revision on each saved
 change. T009 adds [ledger tests](tests/cash-ledger.test.mjs) for openings,
 income, corrections and monthly statements. T010 adds
 [live tests](tests/auth/cash-ledger.mjs) for competing writes, safe retries
-and household permissions. Manual income and monthly statements are the
-first user-facing milestone, planned through T024. The Account screen,
+and household permissions. T011 adds [POST contract tests](tests/auth/account_contract.py)
+for account snapshots and writes. Manual income and monthly statements
+are the first user-facing milestone, planned through T024. The Account screen,
 imports and forecasts are still pending.
 
 GitHub Spec Kit 1.5.1 is initialized with Codex skills in .agents/skills and
@@ -150,6 +151,18 @@ The purchase and membership removal races run against the current schema.
 The command exits with a failure until T013 adds the opening and income
 tables and T014 adds the write functions. See the [validation guide](specs/002-household-cash-flow/quickstart.md#check-the-test-setup-now)
 for the expected results. T024 will add this suite to `npm run test:live`.
+
+For T011, keep the local stack and `npm run dev:local` running. In another
+terminal, run the account contract tests with the existing Playwright runner.
+
+```sh
+python3 -B scripts/run-browser.py tests/auth/account_contract.py
+```
+
+The session isolation check passes on the current app. Ten tests currently
+fail with HTTP 404 because T017 and T018 will add the account endpoints.
+The [quickstart](specs/002-household-cash-flow/quickstart.md#check-the-test-setup-now)
+describes the expected responses and how to run just the fixture check.
 
 ## Local Supabase
 
