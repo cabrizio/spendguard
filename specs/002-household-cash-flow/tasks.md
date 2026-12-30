@@ -74,9 +74,9 @@ an applied migration. Keep the public demo independent of private data.
 ### Tests first
 
 - [X] T025 [P] [US2] Create a deterministic synthetic PDF generator in `tests/fixtures/cash-flow/generate.mjs` for statement and receipt examples, ambiguous dates and totals, locked, image-only, malformed and oversized files. Assert parsed fields and rejected layouts in `tests/pdf-review.test.mjs`.
-- [ ] T026 [P] [US2] Cover source claims, possible matches, duplicate overrides and all-or-nothing failures in `tests/cash-import.test.mjs`. Race simultaneous confirmations and membership removal against local Supabase in `tests/auth/import-race.mjs`.
-- [ ] T027 [P] [US2] Add request and response tests for `/account/matches` and `/account/import/confirm` in `tests/auth/import_contract.py`. Exercise minimal keys, scope denial, count limits, changed revisions or day, replay, invalid rows and rejected raw document fields.
-- [ ] T028 [US2] Add all seven US2 scenarios in `tests/auth/pdf_review.py` using T025 fixtures. Check both import orders, manual and overlapping matches, legitimate identical charges, worker cancellation, household changes, revocation and absence of raw data in requests and persistent storage.
+- [X] T026 [P] [US2] Cover source claims, possible matches, duplicate overrides and all-or-nothing failures in `tests/cash-import.test.mjs`. Race simultaneous confirmations and membership removal against local Supabase in `tests/auth/import-race.mjs`.
+- [X] T027 [P] [US2] Add request and response tests for `/account/matches` and `/account/import/confirm` in `tests/auth/import_contract.py`. Exercise minimal keys, scope denial, count limits, changed revisions or day, replay, invalid rows and rejected raw document fields.
+- [X] T028 [US2] Add all seven US2 scenarios in `tests/auth/pdf_review.py` using T025 fixtures. Check both import orders, manual and overlapping matches, legitimate identical charges, worker cancellation, household changes, revocation and absence of raw data in requests and persistent storage.
 
 ### Implementation
 

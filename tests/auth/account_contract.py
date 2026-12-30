@@ -58,7 +58,7 @@ def sign_out(page):
         raise AssertionError("Local session cleanup failed")
 
 
-class AccountContract(unittest.TestCase):
+class AccountFixture(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         playwright = sync_playwright().start()
@@ -125,6 +125,8 @@ class AccountContract(unittest.TestCase):
                     "pageUserId", "household", "view", "month", "page", "known",
                     "action", "requestId", "id", "kind", "date", "cents", "description",
                     "expectedVersion", "revision", "today",
+                    "candidateCount", "candidates", "rowId", "sourceToken", "direction",
+                    "rows", "distinct", "payee", "category",
                 })
         return body
 
@@ -164,6 +166,45 @@ class AccountContract(unittest.TestCase):
         )
         self.assertEqual(response.status, status)
 
+    def check_request_guard(self, route, fields):
+        request = self.scope | fields
+        self.post(self.anonymous, route, request, 401)
+        self.post(self.owner, route, request, 403, origin=None)
+        self.post(self.owner, route, request, 403, origin="https://other.example.test")
+        self.post(self.owner, route, request, 415, media="text/plain")
+        self.post(self.owner, route, "{", 400)
+        self.post(self.owner, route, " " * (1024 * 1024 + 1), 413)
+        self.post(self.owner, route, fields | {"household": self.home}, 400)
+        for patch in ({"household": "invalid"}, {"pageUserId": None},
+                      {"actor": self.owner_id}, {"role": "owner"}):
+            self.post(self.owner, route, request | patch, 400)
+
+        # Both sessions can access Maple. A request from the original page
+        # must still fail when sent using the other session's cookies.
+        self.post(self.member, route, request, 403)
+        self.post(self.owner, route, self.shared | fields, 403)
+        for target in (self.other, uid()):
+            self.post(self.member, route, self.shared | fields | {"household": target}, 403)
+
+        for method in ("GET", "HEAD", "PUT", "PATCH", "DELETE", "OPTIONS"):
+            with self.subTest(method=method):
+                response = self.owner.request.fetch(
+                    f"{APP}/account/{route}", method=method, max_redirects=0,
+                )
+                self.assertEqual(response.status, 405)
+                self.assertEqual(response.headers.get("allow"), "POST")
+                self.assertIn("no-store", response.headers.get("cache-control", ""))
+                self.assertIn("private", response.headers.get("cache-control", ""))
+
+    def remove_member(self):
+        response = self.owner.request.post(
+            f"{APP}/invitations/action", headers={"Origin": APP}, max_redirects=0,
+            data={"action": "remove", "household": self.home, "id": self.member_id},
+        )
+        self.assertEqual(response.status, 204)
+
+
+class AccountContract(AccountFixture):
     def test_isolated_sessions_and_households(self):
         self.expense(self.owner, self.other)
         self.expense(self.member, self.home)
@@ -269,45 +310,8 @@ class AccountContract(unittest.TestCase):
         self.post(self.owner, "write", self.scope | {"action": "setOpening", "date": "2024-04-01",
                                                     "cents": "0", "requestId": uid()}, 400)
 
-    def check_request_guard(self, route, fields):
-        request = self.scope | fields
-        self.post(self.anonymous, route, request, 401)
-        self.post(self.owner, route, request, 403, origin=None)
-        self.post(self.owner, route, request, 403, origin="https://other.example.test")
-        self.post(self.owner, route, request, 415, media="text/plain")
-        self.post(self.owner, route, "{", 400)
-        self.post(self.owner, route, " " * (1024 * 1024 + 1), 413)
-        self.post(self.owner, route, fields | {"household": self.home}, 400)
-        for patch in ({"household": "invalid"}, {"pageUserId": None},
-                      {"actor": self.owner_id}, {"role": "owner"}):
-            self.post(self.owner, route, request | patch, 400)
-
-        # Both sessions can access Maple. A request from the original page
-        # must still fail when sent using the other session's cookies.
-        self.post(self.member, route, request, 403)
-        self.post(self.owner, route, self.shared | fields, 403)
-        for target in (self.other, uid()):
-            self.post(self.member, route, self.shared | fields | {"household": target}, 403)
-
-        for method in ("GET", "HEAD", "PUT", "PATCH", "DELETE", "OPTIONS"):
-            with self.subTest(method=method):
-                response = self.owner.request.fetch(
-                    f"{APP}/account/{route}", method=method, max_redirects=0,
-                )
-                self.assertEqual(response.status, 405)
-                self.assertEqual(response.headers.get("allow"), "POST")
-                self.assertIn("no-store", response.headers.get("cache-control", ""))
-                self.assertIn("private", response.headers.get("cache-control", ""))
-
     def test_snapshot_request_guard(self):
         self.check_request_guard("snapshot", SUMMARY)
-
-    def remove_member(self):
-        response = self.owner.request.post(
-            f"{APP}/invitations/action", headers={"Origin": APP}, max_redirects=0,
-            data={"action": "remove", "household": self.home, "id": self.member_id},
-        )
-        self.assertEqual(response.status, 204)
 
     def test_snapshot_revocation_precedes_unchanged_response(self):
         query = self.shared | APRIL

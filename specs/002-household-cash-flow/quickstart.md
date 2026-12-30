@@ -176,6 +176,59 @@ Browser tests will exercise actual worker extraction and file rejection.
 | `locked`, `encrypted-empty-password`, `image-only`, `malformed` | Reject both encrypted documents, the raster-only page and the damaged PDF. The generator reuses fixed encrypted receipt streams so repeated runs produce identical bytes. |
 | `bytes-10mib`, `oversized`, `pages-50`, `pages-51`, `rows-500`, `rows-501` | Check each limit and one unit beyond it. Reject excess without truncating. |
 
+### Import tests before implementation
+
+T026–T028 define the expected behavior before the database functions,
+endpoints and review screen land. Use only a disposable local stack and
+the synthetic documents above. Run the embedded database suite with Node 24.
+
+```sh
+node --test tests/cash-import.test.mjs
+CASH_IMPORT_STRICT=1 node --test tests/cash-import.test.mjs
+```
+
+The existing purchase isolation check must pass. Two claim and matching
+checks become mandatory with the T029 migration. Five confirmation checks
+become mandatory with T030. Strict mode treats absent migrations as failures.
+Check that a forced database error on the second insert leaves no entries,
+claims, successful receipt or counter changes.
+
+Start [local Supabase](../../README.md#local-supabase) and Mailpit for the
+race suite. Also run `npm run dev:local` for the HTTP and browser suites.
+
+```sh
+npm exec --offline --call="node --test tests/auth/import-race.mjs"
+python3 -B scripts/run-browser.py tests/auth/import_contract.py
+python3 -B scripts/run-browser.py tests/auth/pdf_review.py
+```
+
+- The three races require T030. Two callers claiming the same sources can
+  commit one batch. Identical retries return the same receipt. Removal can
+  win before the write or follow the complete batch. It always blocks replay.
+- The 11 HTTP contracts require T035 and T036. They check the account guard,
+  both 500-row limits, safe responses, raw field rejection and stale reviews.
+- The browser suite generates T025 files in a temporary directory. One control
+  checks the privacy observer on Account. The other 13 scenarios require T037
+  and its dependencies. Check that the previews clear on cancellation, scope
+  changes and access loss, including when a confirmation is already in flight.
+
+Before these steps land, expect missing RPCs (`PGRST202`) and HTTP 404s in
+the standalone suites. T038 will add them to `npm run test:live`.
+
+The tests use these provisional names for the [import contract](contracts/pdf-review.md).
+The HTTP requests add `household` and `pageUserId` to the fields below.
+Only the verified session determines the actor.
+
+| Database call | Input | Result |
+| --- | --- | --- |
+| `import_matches(target, query)` | `candidates` with `rowId`, `sourceToken`, `date`, `direction` and `cents` | `revision`, `today`, explicit `openingDate` or null, and `results` with `rowId` and `status` of `clear`, `possible` or `imported` |
+| `confirm_import(target, command)` | `requestId`, `revision`, `today`, `candidateCount` and ordered `rows` | `requestId`, `saved` and `skipped` |
+
+Each reviewed row carries `id`, `sourceToken`, `date`, `cents`, `distinct`
+and `kind`. Expenses use `expense` with `payee` and `category`. Credits use
+`salary` or `extra` with an optional `description`. The browser tests assume a
+**Document type** selector, **PDF file** input and **Review entries** list.
+
 ## Local setup after implementation
 
 Use Node 24, npm, Python 3.9+ with venv and pip, Docker and a disposable

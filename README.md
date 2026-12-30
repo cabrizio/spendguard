@@ -100,6 +100,13 @@ report TODO until T034 adds the layout parser. See the
 [fixture guide](specs/002-household-cash-flow/quickstart.md#synthetic-pdf-fixtures)
 to generate local examples. PDF imports and forecasting are still in development.
 
+T026–T028 add [import tests](specs/002-household-cash-flow/quickstart.md#import-tests-before-implementation)
+for duplicate detection, atomic saves, concurrent requests, access loss and
+private browser previews. Seven database scenarios report TODO until the
+T029–T030 migrations land. The standalone races, HTTP contracts and browser
+scenarios expose missing import functions and routes as failures. T038 will
+add them to the live suite after implementation.
+
 GitHub Spec Kit 1.5.1 is initialized with Codex skills in .agents/skills and
 Bash scripts in .specify. Install the matching CLI with
 `uv tool install specify-cli==1.5.1` if needed. No reinitialization is required.
