@@ -147,6 +147,35 @@ the write response. The test checks that neither document was replaced.
 The suite also checks date-only edits, pending drafts, reconnects, sign-out
 in another tab and membership removal. It runs in `npm run test:live`.
 
+### Synthetic PDF fixtures
+
+Run T025 with Node 24. No Supabase, PDF.js or personal documents are needed.
+The [generator](../../tests/fixtures/cash-flow/generate.mjs) writes about
+21 MiB to a directory you choose and refuses to overwrite an existing file.
+
+```sh
+node --test tests/pdf-review.test.mjs
+fixture_dir="$(mktemp -d)"
+node tests/fixtures/cash-flow/generate.mjs "$fixture_dir"
+ls "$fixture_dir"
+```
+
+Six tests check the bytes, PDF structure and positioned text. Seven more
+specify the T034 layout parser's output and rejection behavior. They report
+TODO only while `src/lib/cash-flow/pdf-layouts.ts` is absent. Run
+`PDF_REVIEW_STRICT=1 node --test tests/pdf-review.test.mjs` to fail on a
+missing parser. The tests read the generator's fixed text operators.
+Browser tests will exercise actual worker extraction and file rejection.
+
+| Fixtures | What to check |
+| --- | --- |
+| `statement`, `receipt`, `freelance` | The Market debit and paid total match on April 1, 2024. The statement repeats column headings on page two. |
+| `identical`, `overlap`, `rows-20` | Preserve both identical purchases. For the 20-row case, seed Market and Bus from the statement. A transfer and refund are unsupported, leaving 16 new entries. |
+| `row-issues`, `ambiguous-date`, `us-date`, `ambiguous-total`, `missing-total` | Fix the test clock at April 30, 2024. Flag the May 1 row as future. Require correction for conflicting or missing fields. |
+| `missing-column`, `unknown-layout`, `foreign-statement`, `foreign-receipt` | Reject unsupported grids and currencies. |
+| `locked`, `encrypted-empty-password`, `image-only`, `malformed` | Reject both encrypted documents, the raster-only page and the damaged PDF. The generator reuses fixed encrypted receipt streams so repeated runs produce identical bytes. |
+| `bytes-10mib`, `oversized`, `pages-50`, `pages-51`, `rows-500`, `rows-501` | Check each limit and one unit beyond it. Reject excess without truncating. |
+
 ## Local setup after implementation
 
 Use Node 24, npm, Python 3.9+ with venv and pip, Docker and a disposable
@@ -204,8 +233,8 @@ each independent scenario.
 
 ## B. PDF review and races
 
-Use generated test PDFs from the planned `tests/fixtures/cash-flow/` set.
-Use the same historical date for the Market receipt and matching debit.
+Use the [synthetic PDF fixtures](#synthetic-pdf-fixtures) for these checks
+once the import screens are available.
 
 - Preview, then cancel. Confirm no writes. Inspect the network without saving
   payloads. Expect a same-origin worker and only the permitted review keys.

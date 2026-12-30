@@ -92,7 +92,13 @@ statements](src/app/account/page.tsx). The [Account total](src/components/accoun
 on Households, Expenses and Account uses the same [snapshot](src/app/account/snapshot/route.ts)
 and [refresh hook](src/components/use-account-snapshot.ts). It refreshes
 after saves and checks every two seconds for changes by other members.
-PDF imports and forecasting are planned for later milestones.
+
+T025 adds [25 synthetic PDF fixtures](tests/fixtures/cash-flow/generate.mjs)
+for statement and receipt reviews. Run `node --test tests/pdf-review.test.mjs`
+to check the generated files. Six fixture tests run now. Seven parser tests
+report TODO until T034 adds the layout parser. See the
+[fixture guide](specs/002-household-cash-flow/quickstart.md#synthetic-pdf-fixtures)
+to generate local examples. PDF imports and forecasting are still in development.
 
 GitHub Spec Kit 1.5.1 is initialized with Codex skills in .agents/skills and
 Bash scripts in .specify. Install the matching CLI with
