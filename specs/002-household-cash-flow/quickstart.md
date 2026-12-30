@@ -17,6 +17,15 @@ Expect the 002 directory plus research, data model, contracts, quickstart and [t
 ## Check the test setup now
 
 After `npm ci`, run `npm test` for fresh and staged migration coverage.
+Use `node --test tests/cash-*.test.mjs` to focus on T003–T008. Expect
+unchanged legacy totals, deterministic expense order, revisions on saved
+changes, denial after removal and conflicts on changed retries. The input
+and route guard tests also exercise precision, dates, session changes,
+response cookies and private caching.
+
+For an existing disposable local database, review the two cash flow
+[migrations](../../supabase/migrations) and run `npx supabase migration up --local`
+followed by `npm run db:check`.
 With [local Supabase](../../README.md#local-supabase) running, execute
 `npm run test:cash-fixtures`. Expect eight independent verified sessions
 across two households. Each owner and current member sees only their own

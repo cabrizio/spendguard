@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import type { NextRequest, NextResponse } from "next/server";
 import type { Database } from "./database.types";
-import { supabaseConfig } from "./config";
+import { supabaseConfig } from "./config.ts";
 
 // Return the same response from the route so refreshed cookies and cache headers survive.
 export function routeClient(request: NextRequest, response: NextResponse) {

@@ -79,7 +79,7 @@ test("family budget policies", async (t) => {
       ]),
       /permission denied/,
     );
-    await assert.rejects(spend(100), /row-level security/);
+    await assert.rejects(spend(100), { code: "42501" });
     await assert.rejects(db.query("delete from expenses"), { code: "42501" });
   });
   await t.test("limits are scoped by month, household and owner", async () => {
@@ -134,7 +134,7 @@ test("family budget policies", async (t) => {
     await db.exec("reset role; delete from household_members");
     await signIn(member);
     assert.deepEqual(await expenses(), []);
-    await assert.rejects(spend(100), /row-level security/);
+    await assert.rejects(spend(100), { code: "42501" });
   });
   await t.test(
     "owner can correct purchases, invalid amount and month rejected",

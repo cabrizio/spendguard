@@ -25,7 +25,7 @@ assert.equal(
   "Expected anonymous expense reads to be denied",
 );
 
-// Emulate a verified subject inside a transaction, never create a login.
+// Emulate two verified subjects inside a transaction, never create a login.
 execFileSync(
   "docker",
   [
@@ -44,8 +44,8 @@ execFileSync(
   {
     input: `
   begin;
-  select gen_random_uuid() as actor, gen_random_uuid() as home \\gset
-  insert into auth.users(id) values (:'actor');
+  select gen_random_uuid() as actor, gen_random_uuid() as stranger, gen_random_uuid() as home \\gset
+  insert into auth.users(id,email_confirmed_at) values (:'actor', now()), (:'stranger', now());
   set local role authenticated;
   select set_config('request.jwt.claim.sub', :'actor', true);
   insert into public.households(id,name) values (:'home','Smoke test');
@@ -56,7 +56,10 @@ execFileSync(
     if (select count(*) from public.expenses where amount_cents = 2505) <> 1
       then raise exception 'Owner read failed';
     end if;
-    perform set_config('request.jwt.claim.sub', gen_random_uuid()::text, true);
+  end $$;
+  select set_config('request.jwt.claim.sub', :'stranger', true);
+  do $$
+  begin
     if exists (select from public.expenses) then raise exception 'Household data leaked';
     end if;
   end $$;

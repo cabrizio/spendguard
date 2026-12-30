@@ -75,7 +75,7 @@ Read the [constitution](.specify/memory/constitution.md), [MVP](specs/001-family
 [architecture](docs/architecture.md), [plan](specs/001-family-budget/plan.md)
 and [task list](specs/001-family-budget/tasks.md). Checked tasks describe what exists.
 
-**Feature 002 is planned.** The [household cash flow specification](specs/002-household-cash-flow/spec.md)
+**Feature 002 is in development.** The [household cash flow specification](specs/002-household-cash-flow/spec.md)
 covers PDF bank statements and receipts, monthly salary and extra income,
 and a running account balance that updates after each saved expense.
 Next month's forecast uses expected salary and average spending over the
@@ -85,9 +85,11 @@ See the [implementation plan](specs/002-household-cash-flow/plan.md),
 [task list](specs/002-household-cash-flow/tasks.md),
 [data model](specs/002-household-cash-flow/data-model.md) and
 [validation guide](specs/002-household-cash-flow/quickstart.md).
-Test setup is complete through 002 T002. The first user-facing milestone
-runs through T024 and covers manual income and monthly statements.
-These features have not shipped.
+The shared prerequisites are complete through 002 T008. Existing purchases
+now have a stable household order and advance a revision on each saved
+change. The first user-facing milestone runs through T024 and covers manual
+income and monthly statements. The Account screen, imports and forecasts
+are still pending.
 
 GitHub Spec Kit 1.5.1 is initialized with Codex skills in .agents/skills and
 Bash scripts in .specify. Install the matching CLI with
@@ -101,7 +103,20 @@ For a new feature, use `$speckit-specify`, `$speckit-clarify`,
 `$speckit-plan`, `$speckit-tasks`, `$speckit-analyze` and
 `$speckit-implement` in sequence. Review requirements before implementation.
 
-### Cash flow test fixtures
+### Cash flow migrations and tests
+
+For an existing local stack, review the [cash state](supabase/migrations/20261229000100_cash_state.sql)
+and [request replay](supabase/migrations/20261229000200_cash_requests.sql)
+migrations, then run `npx supabase migration up --local` and `npm run db:check`.
+The first migration backfills purchases by creation time and ID within each
+household. Household access now requires a confirmed email. The second stores
+private receipts for successful commands so a retry can return the original
+result after checking current access.
+
+Run `node --test tests/cash-*.test.mjs` for the focused database, amount,
+date and request guard tests. The [shared guard](src/app/account/request.ts)
+requires same-origin JSON POSTs with the original `pageUserId` and `household`.
+It limits JSON to 1 MiB. PDF files stay on the user's device.
 
 `npm test` exercises both fresh and staged PGlite databases without Docker.
 Use `testDatabase(t)` for the latest schema. For upgrades, pass the last

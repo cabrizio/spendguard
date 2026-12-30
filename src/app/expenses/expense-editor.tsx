@@ -5,9 +5,9 @@ import { Button } from "@/components/ui/button";
 import { isPurchaseDate, money, parseExpense } from "@/lib/budget";
 import { Constants, type Database } from "@/lib/supabase/database.types";
 
-type Purchase = Omit<
+type Purchase = Pick<
   Database["public"]["Tables"]["expenses"]["Row"],
-  "household_id" | "created_by" | "created_at"
+  "id" | "payee" | "amount_cents" | "category" | "spent_on" | "version"
 >;
 type Props = {
   household: string;

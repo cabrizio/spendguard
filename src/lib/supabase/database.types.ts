@@ -39,6 +39,33 @@ export type Database = {
           },
         ];
       };
+      cash_state: {
+        Row: {
+          household_id: string;
+          last_order: number;
+          revision: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          household_id: string;
+          last_order?: number;
+          revision?: number;
+        };
+        Update: {
+          household_id?: string;
+          last_order?: number;
+          revision?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "cash_state_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: true;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       expenses: {
         Row: {
           amount_cents: number;
@@ -48,6 +75,7 @@ export type Database = {
           household_id: string;
           id: string;
           payee: string;
+          save_order: number;
           spent_on: string;
           version: number;
         };
@@ -60,6 +88,7 @@ export type Database = {
           household_id: string;
           id?: string;
           payee: string;
+          save_order: number;
           spent_on: string;
           version?: number;
         };
@@ -71,6 +100,7 @@ export type Database = {
           household_id?: string;
           id?: string;
           payee?: string;
+          save_order?: number;
           spent_on?: string;
           version?: number;
         };
@@ -158,6 +188,7 @@ export type Database = {
           household_id: string;
           id: string;
           payee: string;
+          save_order: number;
           spent_on: string;
           version: number;
         };
@@ -241,6 +272,7 @@ export type Database = {
           household_id: string;
           id: string;
           payee: string;
+          save_order: number;
           spent_on: string;
           version: number;
         };
