@@ -47,8 +47,7 @@ def income():
 
 
 def known(query, snapshot):
-    # Provisional T017 wire shape. Bind the validator to the original request,
-    # including identity and pagination, even when two revisions happen to match.
+    # Bind identity and pagination even when two revisions happen to match.
     return {**query, "revision": snapshot["revision"], "today": snapshot["today"]}
 
 
@@ -195,7 +194,21 @@ class AccountContract(unittest.TestCase):
         self.assertTrue(row["kind"] == "expense" and row["payee"] == "Market")
         self.assertTrue(row["canEdit"] is True and row["version"] == 1)
         self.assertTrue(row["author"].startswith("member ") and self.member_id not in str(row))
-        self.post(self.owner, "snapshot", query | {"known": known(query, changed)}, 204)
+        previous = known(query, changed)
+        self.post(self.owner, "snapshot", query | {"known": previous}, 204)
+
+        # A date correction changes the statement without changing current cash.
+        response = self.member.request.post(
+            f"{APP}/expenses/write", headers={"Origin": APP}, max_redirects=0,
+            data={"household": self.home, "action": "update", "id": row["id"],
+                  "version": row["version"], "date": "2024-04-02", "amount": "25.05",
+                  "category": "Groceries", "payee": "Market"},
+        )
+        self.assertEqual(response.status, 204)
+        corrected = self.snapshot(self.owner, query, previous)
+        self.assertTrue(corrected["cashCents"] == changed["cashCents"])
+        self.assertGreater(int(corrected["revision"]), int(changed["revision"]))
+        self.assertTrue(corrected["statement"]["rows"][0]["date"] == "2024-04-02")
 
     def test_validator_is_specific_to_user_household_query_and_day(self):
         summary = self.scope | SUMMARY
@@ -217,6 +230,16 @@ class AccountContract(unittest.TestCase):
         self.assertTrue(first_page["statement"]["hasMore"])
         second = self.snapshot(self.owner, query | {"page": 2}, known(query, first_page))
         self.assertEqual(len(second["statement"]["rows"]), 1)
+
+    def test_snapshot_statement_defaults_and_explicit_selection(self):
+        query = self.scope | {"view": "statement"}
+        first = self.post(self.owner, "snapshot", query)
+        self.assertEqual(first["statement"]["month"], first["today"][:7])
+        self.assertEqual(first["statement"]["page"], 1)
+        previous = known(query, first)
+        self.post(self.owner, "snapshot", query | {"known": previous}, 204)
+        explicit = query | {"month": first["today"][:7], "page": 1}
+        self.snapshot(self.owner, explicit, previous)
 
     def test_snapshot_invalid_selections_and_fields(self):
         query = self.scope | APRIL
@@ -268,6 +291,32 @@ class AccountContract(unittest.TestCase):
 
     def test_snapshot_request_guard(self):
         self.check_request_guard("snapshot", SUMMARY)
+        for method in ("GET", "HEAD", "PUT", "PATCH", "DELETE", "OPTIONS"):
+            with self.subTest(method=method):
+                response = self.owner.request.fetch(
+                    f"{APP}/account/snapshot", method=method, max_redirects=0,
+                )
+                self.assertEqual(response.status, 405)
+                self.assertEqual(response.headers.get("allow"), "POST")
+                self.assertIn("no-store", response.headers.get("cache-control", ""))
+                self.assertIn("private", response.headers.get("cache-control", ""))
+
+    def remove_member(self):
+        response = self.owner.request.post(
+            f"{APP}/invitations/action", headers={"Origin": APP}, max_redirects=0,
+            data={"action": "remove", "household": self.home, "id": self.member_id},
+        )
+        self.assertEqual(response.status, 204)
+
+    def test_snapshot_revocation_precedes_unchanged_response(self):
+        query = self.shared | APRIL
+        self.expense(self.owner, self.home)
+        previous = known(query, self.snapshot(self.member, query))
+        poll = query | {"known": previous}
+        self.post(self.member, "snapshot", poll, 204)
+        self.remove_member()
+        self.post(self.member, "snapshot", poll, 403)
+        self.post(self.member, "snapshot", query, 403)
 
     def test_write_request_guard(self):
         self.check_request_guard("write", income())
@@ -353,11 +402,7 @@ class AccountContract(unittest.TestCase):
         previous = known(query, self.snapshot(self.member, query))
         poll = query | {"known": previous}
         self.post(self.member, "snapshot", poll, 204)
-        response = self.owner.request.post(
-            f"{APP}/invitations/action", headers={"Origin": APP}, max_redirects=0,
-            data={"action": "remove", "household": self.home, "id": self.member_id},
-        )
-        self.assertEqual(response.status, 204)
+        self.remove_member()
         self.post(self.member, "snapshot", poll, 403)
         self.post(self.member, "write", create, 403)
         self.post(self.member, "write", self.shared | income(), 403)

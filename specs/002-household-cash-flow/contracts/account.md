@@ -49,13 +49,18 @@ authorize a command. Reject unknown operations and unexpected fields.
 
 ## POST /account/snapshot
 
-Request fields are `household`, `view` (summary or statement), optional
-`month` and `page` for statements and an optional `known` value containing
-the last revision and local date for this exact user, household and query.
-A page or scope change requires a full read. Reject invalid selections.
+Send `pageUserId`, `household` and `view` (`summary` or `statement`). Only
+statements accept `month` and `page`. They default to the household’s current
+month and page 1. Reject invalid selections.
 
-Call `cash_snapshot` once. Return 204 only for an authorized unchanged view.
-Return 200 with the following fields on first read or change.
+For a conditional read, set `known` to the previous request’s `pageUserId`,
+`household`, `view` and any explicit `month` and `page`, plus the returned
+`revision` and `today`. A changed selection requires a full read, including
+when switching between default and explicit values.
+
+Call `cash_snapshot` once after checking access. Return a bodyless 204 only
+for an authorized unchanged view. Return 200 on first read or change.
+Forecast fields follow in US3.
 
 | Field | Contents |
 | --- | --- |

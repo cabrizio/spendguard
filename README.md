@@ -98,6 +98,8 @@ and individual salary and extra income payments. T014 adds opening previews,
 confirmation and income writes through Supabase. T015 adds the database
 query for current cash and monthly statements. T016 connects these functions
 to the [server-side TypeScript adapters](src/lib/supabase/cash-flow.ts).
+T017 exposes [`POST /account/snapshot`](src/app/account/snapshot/route.ts)
+for authenticated household summaries and monthly statements.
 The first user-facing milestone covers manual entry and statements through T024.
 The Account screen, imports and forecasts are still pending.
 
@@ -185,17 +187,17 @@ reviews, typed command receipts and denied retries after membership removal.
 See the [validation guide](specs/002-household-cash-flow/quickstart.md#check-the-test-setup-now)
 for the expected results. T024 will add this suite to `npm run test:live`.
 
-For T011, keep the local stack and `npm run dev:local` running. In another
-terminal, run the account contract tests with the existing Playwright runner.
+With local Supabase and `npm run dev:local` running, check session isolation
+and the snapshot endpoint in another terminal.
 
 ```sh
-python3 -B scripts/run-browser.py tests/auth/account_contract.py
+python3 -B scripts/run-browser.py tests/auth/account_contract.py -k snapshot -k validator -k isolated_sessions
 ```
 
-The session isolation check passes on the current app. Ten tests currently
-fail with HTTP 404 because T017 and T018 will add the account endpoints.
-The [quickstart](specs/002-household-cash-flow/quickstart.md#check-the-test-setup-now)
-describes the expected responses and how to run just the fixture check.
+All seven checks should pass. A new or changed view returns 200 with a full
+snapshot. A matching [`known` object](specs/002-household-cash-flow/contracts/account.md#post-accountsnapshot)
+returns a bodyless 204 only while access remains valid. Removed members
+receive 403. The six remaining contract tests need `/account/write` in T018.
 
 Run the feature 002 T012 browser suite against the same local services.
 
