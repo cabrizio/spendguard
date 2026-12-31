@@ -1,4 +1,5 @@
 import "server-only";
+import { notePageDenial } from "@/lib/security/page-denial";
 import { adjacentMonth, householdToday, isMonth, isUuid } from "@/lib/budget";
 import { Constants } from "./database.types";
 import { requireUser } from "./require-user";
@@ -13,7 +14,10 @@ export type LedgerParams = {
 const categories = Constants.public.Enums.budget_category;
 const pageSize = 25;
 
-export async function loadLedger(params: LedgerParams) {
+export async function loadLedger(
+  params: LedgerParams,
+  kind: "page.budget" | "page.expenses",
+) {
   const { client, user } = await requireUser();
   const { household, month: requested, page = "1" } = params;
   const category = categories.find((value) => value === params.category);
@@ -44,7 +48,10 @@ export async function loadLedger(params: LedgerParams) {
     .eq("id", household)
     .maybeSingle();
   if (homeError) return error;
-  if (!home) return unavailable;
+  if (!home) {
+    notePageDenial(client, kind);
+    return unavailable;
+  }
 
   const today = householdToday(home.time_zone);
   const month = requested ?? today.slice(0, 7);
@@ -53,7 +60,9 @@ export async function loadLedger(params: LedgerParams) {
   const offset = (Number(page) - 1) * pageSize;
   const query = client
     .from("expenses")
-    .select("id,payee,amount_cents,category,spent_on,version,created_by")
+    .select(
+      "id,payee,amount_cents,category,spent_on,version,created_by,goal_vault_id",
+    )
     .eq("household_id", home.id)
     .gte("spent_on", start);
   if (next) query.lt("spent_on", next + "-01");

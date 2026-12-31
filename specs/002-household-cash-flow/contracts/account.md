@@ -65,9 +65,11 @@ Forecast fields follow in US3.
 | Field | Contents |
 | --- | --- |
 | `household, today, revision` | Authorized scope, local date and monotonic change number as a string |
+| `savedCents, combinedCents` | 003 amendment, only with `"vaults": true` in the selection: holdings of open goal vaults, and the account total plus those holdings. Forecast inputs also exclude purchases paid from a vault. |
 | `cashCents, opening` | Signed cash today and starting date, cents, version, assumed flag |
 | `statement` | For statement view, month, page, hasMore, period bounds, opening, salary, extra, income, expenses and closing in cents, plus rows |
 | `statement.rows[]` | Kind, ID, version, date, author label, description or payee, category if applicable, signed change, running cents and edit permission |
+| `statement.rows[]` (003) | Kind `transfer` rows add `vaultName` and `direction`. Moving money into a vault is money out of the account and moving it out is money in. Transfers never count as income or spending. See [003 vault contract](../../003-vaults-household-isolation/contracts/vaults.md#account-snapshot-amends-accountsnapshot). |
 | `forecast` | For statement view, target period, source months with coverage and cents, expectations with versions, current actuals, all six [outputs](../data-model.md#forecast) and missing reasons |
 
 Use the same loader for initial rendering. On confirmed writes request a fresh

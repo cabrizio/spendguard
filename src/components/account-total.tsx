@@ -145,6 +145,33 @@ function AccountView({
                 </Link>
               )}
             </div>
+            {/* 003: only once something is saved, so households without
+                vault money see the 002 total unchanged. */}
+            {snapshot.savedCents !== "0" && (
+              <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-white/20 pt-4 text-sm">
+                <div className="min-w-0">
+                  <dt className="text-[#d9efe4]">Saved in vaults</dt>
+                  <dd className="wrap-anywhere text-lg font-semibold">
+                    {money(snapshot.savedCents)}
+                  </dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="text-[#d9efe4]">
+                    Account and vaults together
+                  </dt>
+                  <dd className="wrap-anywhere text-lg font-semibold">
+                    {money(snapshot.combinedCents)}
+                  </dd>
+                </div>
+              </dl>
+            )}
+            <Link
+              href={"/vaults?household=" + scope.household}
+              prefetch={false}
+              className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#d9efe4] underline hover:text-white"
+            >
+              Goal vaults <ArrowRight size={16} aria-hidden="true" />
+            </Link>
           </>
         )}
         <p role="status" className="mt-3 text-sm empty:hidden">

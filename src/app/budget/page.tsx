@@ -61,7 +61,7 @@ export default async function Budget({
 }: {
   searchParams: Promise<LedgerParams>;
 }) {
-  const ledger = await loadLedger(await searchParams);
+  const ledger = await loadLedger(await searchParams, "page.budget");
   if (ledger.status !== "ready")
     return (
       <Notice

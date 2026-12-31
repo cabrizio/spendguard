@@ -122,13 +122,21 @@ export function Statement({ owner }: { owner: boolean }) {
           )}
           <ol aria-label="Statement entries" className="mt-2 divide-y">
             {rows.map((row) => {
-              const debit = row.kind === "expense";
-              const type = debit
-                ? row.category
-                : row.kind === "salary"
-                  ? "Salary"
-                  : "Extra income";
-              const title = debit ? row.payee : row.description || type;
+              const transfer = row.kind === "transfer";
+              const debit =
+                row.kind === "expense" || (transfer && row.direction === "in");
+              const type =
+                row.kind === "expense"
+                  ? row.category
+                  : row.kind === "transfer"
+                    ? (row.direction === "in"
+                        ? "Transfer to "
+                        : "Transfer from ") + row.vaultName
+                    : row.kind === "salary"
+                      ? "Salary"
+                      : "Extra income";
+              const title =
+                row.kind === "expense" ? row.payee : row.description || type;
               return (
                 <li
                   key={row.kind + row.id}
@@ -183,16 +191,28 @@ export function Statement({ owner }: { owner: boolean }) {
                     </div>
                   </dl>
                   <div className="justify-self-end">
-                    {row.canEdit && !debit && (
-                      <Button
-                        variant="outline"
-                        aria-label={"Edit " + title}
-                        onClick={() => setDraft({ entry: row, date: row.date })}
+                    {transfer && (
+                      <Link
+                        className="text-sm font-semibold text-primary underline"
+                        href={"/vaults?household=" + scope.household}
+                        prefetch={false}
                       >
-                        Edit
-                      </Button>
+                        Open vaults
+                      </Link>
                     )}
-                    {row.canEdit && debit && (
+                    {row.canEdit &&
+                      (row.kind === "salary" || row.kind === "extra") && (
+                        <Button
+                          variant="outline"
+                          aria-label={"Edit " + title}
+                          onClick={() =>
+                            setDraft({ entry: row, date: row.date })
+                          }
+                        >
+                          Edit
+                        </Button>
+                      )}
+                    {row.canEdit && row.kind === "expense" && (
                       <ExpenseEditor
                         {...editor}
                         expense={{

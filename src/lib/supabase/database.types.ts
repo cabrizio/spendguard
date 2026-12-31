@@ -34,6 +34,13 @@ export type Database = {
             foreignKeyName: "account_openings_household_id_fkey";
             columns: ["household_id"];
             isOneToOne: true;
+            referencedRelation: "household_accounts";
+            referencedColumns: ["household_id"];
+          },
+          {
+            foreignKeyName: "account_openings_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: true;
             referencedRelation: "households";
             referencedColumns: ["id"];
           },
@@ -60,6 +67,13 @@ export type Database = {
           month?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "budgets_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "household_accounts";
+            referencedColumns: ["household_id"];
+          },
           {
             foreignKeyName: "budgets_household_id_fkey";
             columns: ["household_id"];
@@ -91,6 +105,13 @@ export type Database = {
             foreignKeyName: "cash_state_household_id_fkey";
             columns: ["household_id"];
             isOneToOne: true;
+            referencedRelation: "household_accounts";
+            referencedColumns: ["household_id"];
+          },
+          {
+            foreignKeyName: "cash_state_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: true;
             referencedRelation: "households";
             referencedColumns: ["id"];
           },
@@ -102,6 +123,7 @@ export type Database = {
           category: Database["public"]["Enums"]["budget_category"];
           created_at: string;
           created_by: string;
+          goal_vault_id: string | null;
           household_id: string;
           id: string;
           payee: string;
@@ -115,6 +137,7 @@ export type Database = {
           category: Database["public"]["Enums"]["budget_category"];
           created_at?: string;
           created_by?: string;
+          goal_vault_id?: string | null;
           household_id: string;
           id?: string;
           payee: string;
@@ -127,6 +150,7 @@ export type Database = {
           category?: Database["public"]["Enums"]["budget_category"];
           created_at?: string;
           created_by?: string;
+          goal_vault_id?: string | null;
           household_id?: string;
           id?: string;
           payee?: string;
@@ -136,7 +160,173 @@ export type Database = {
         };
         Relationships: [
           {
+            foreignKeyName: "expenses_goal_vault_fkey";
+            columns: ["household_id", "goal_vault_id"];
+            isOneToOne: false;
+            referencedRelation: "goal_vault_holdings";
+            referencedColumns: ["household_id", "goal_vault_id"];
+          },
+          {
+            foreignKeyName: "expenses_goal_vault_fkey";
+            columns: ["household_id", "goal_vault_id"];
+            isOneToOne: false;
+            referencedRelation: "goal_vaults";
+            referencedColumns: ["household_id", "id"];
+          },
+          {
             foreignKeyName: "expenses_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "household_accounts";
+            referencedColumns: ["household_id"];
+          },
+          {
+            foreignKeyName: "expenses_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      goal_vault_moves: {
+        Row: {
+          amount_cents: number;
+          created_at: string;
+          created_by: string;
+          direction: string;
+          goal_vault_id: string;
+          household_id: string;
+          id: string;
+          kind: string;
+          moved_on: string;
+          note: string | null;
+          save_order: number;
+          version: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount_cents: number;
+          created_at?: string;
+          created_by?: string;
+          direction: string;
+          goal_vault_id: string;
+          household_id: string;
+          id: string;
+          kind?: string;
+          moved_on: string;
+          note?: string | null;
+          save_order: number;
+          version?: number;
+        };
+        Update: {
+          amount_cents?: number;
+          created_at?: string;
+          created_by?: string;
+          direction?: string;
+          goal_vault_id?: string;
+          household_id?: string;
+          id?: string;
+          kind?: string;
+          moved_on?: string;
+          note?: string | null;
+          save_order?: number;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "goal_vault_moves_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "household_accounts";
+            referencedColumns: ["household_id"];
+          },
+          {
+            foreignKeyName: "goal_vault_moves_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "goal_vault_moves_household_id_goal_vault_id_fkey";
+            columns: ["household_id", "goal_vault_id"];
+            isOneToOne: false;
+            referencedRelation: "goal_vault_holdings";
+            referencedColumns: ["household_id", "goal_vault_id"];
+          },
+          {
+            foreignKeyName: "goal_vault_moves_household_id_goal_vault_id_fkey";
+            columns: ["household_id", "goal_vault_id"];
+            isOneToOne: false;
+            referencedRelation: "goal_vaults";
+            referencedColumns: ["household_id", "id"];
+          },
+        ];
+      };
+      goal_vaults: {
+        Row: {
+          category: Database["public"]["Enums"]["goal_vault_category"];
+          close_disposition: string | null;
+          closed_at: string | null;
+          closed_by: string | null;
+          created_at: string;
+          created_by: string;
+          household_id: string;
+          id: string;
+          name: string;
+          starting_cents: number;
+          starting_on: string;
+          status: string;
+          target_cents: number;
+          target_on: string | null;
+          version: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          category: Database["public"]["Enums"]["goal_vault_category"];
+          close_disposition?: string | null;
+          closed_at?: string | null;
+          closed_by?: string | null;
+          created_at?: string;
+          created_by?: string;
+          household_id: string;
+          id: string;
+          name: string;
+          starting_cents?: number;
+          starting_on: string;
+          status?: string;
+          target_cents: number;
+          target_on?: string | null;
+          version?: number;
+        };
+        Update: {
+          category?: Database["public"]["Enums"]["goal_vault_category"];
+          close_disposition?: string | null;
+          closed_at?: string | null;
+          closed_by?: string | null;
+          created_at?: string;
+          created_by?: string;
+          household_id?: string;
+          id?: string;
+          name?: string;
+          starting_cents?: number;
+          starting_on?: string;
+          status?: string;
+          target_cents?: number;
+          target_on?: string | null;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "goal_vaults_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "household_accounts";
+            referencedColumns: ["household_id"];
+          },
+          {
+            foreignKeyName: "goal_vaults_household_id_fkey";
             columns: ["household_id"];
             isOneToOne: false;
             referencedRelation: "households";
@@ -159,6 +349,13 @@ export type Database = {
           user_id?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "household_members_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "household_accounts";
+            referencedColumns: ["household_id"];
+          },
           {
             foreignKeyName: "household_members_household_id_fkey";
             columns: ["household_id"];
@@ -233,6 +430,13 @@ export type Database = {
             foreignKeyName: "income_payments_household_id_fkey";
             columns: ["household_id"];
             isOneToOne: false;
+            referencedRelation: "household_accounts";
+            referencedColumns: ["household_id"];
+          },
+          {
+            foreignKeyName: "income_payments_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
             referencedRelation: "households";
             referencedColumns: ["id"];
           },
@@ -263,6 +467,13 @@ export type Database = {
             foreignKeyName: "salary_expectations_household_id_fkey";
             columns: ["household_id"];
             isOneToOne: false;
+            referencedRelation: "household_accounts";
+            referencedColumns: ["household_id"];
+          },
+          {
+            foreignKeyName: "salary_expectations_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
             referencedRelation: "households";
             referencedColumns: ["id"];
           },
@@ -270,6 +481,48 @@ export type Database = {
       };
     };
     Views: {
+      goal_vault_holdings: {
+        Row: {
+          goal_vault_id: string;
+          holding_cents: number | null;
+          household_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          goal_vault_id?: string | null;
+          holding_cents?: never;
+          household_id?: string | null;
+        };
+        Update: {
+          goal_vault_id?: string | null;
+          holding_cents?: never;
+          household_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "goal_vaults_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "household_accounts";
+            referencedColumns: ["household_id"];
+          },
+          {
+            foreignKeyName: "goal_vaults_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      household_accounts: {
+        Row: {
+          account_cents: number | null;
+          household_id: string;
+        };
+        ComputedFields: never;
+        Relationships: [];
+      };
       household_time_zones: {
         Row: {
           name: string | null;
@@ -279,7 +532,17 @@ export type Database = {
       };
     };
     Functions: {
+      accept_ownership: { Args: { target: string }; Returns: undefined };
+      cancel_ownership: { Args: { target: string }; Returns: undefined };
+      cancel_undelivered_invitation: {
+        Args: { invitation_id: string; target: string };
+        Returns: undefined;
+      };
       cash_snapshot: { Args: { query: Json; target: string }; Returns: Json };
+      close_goal_vault: {
+        Args: { command: Json; target: string };
+        Returns: Json;
+      };
       confirm_import: {
         Args: { command: Json; target: string };
         Returns: Json;
@@ -298,6 +561,7 @@ export type Database = {
           category: Database["public"]["Enums"]["budget_category"];
           created_at: string;
           created_by: string;
+          goal_vault_id: string | null;
           household_id: string;
           id: string;
           payee: string;
@@ -312,10 +576,27 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      create_goal_vault: {
+        Args: { command: Json; target: string };
+        Returns: Json;
+      };
       create_income: { Args: { command: Json; target: string }; Returns: Json };
+      create_purchase: {
+        Args: { command: Json; target: string };
+        Returns: Json;
+      };
+      decline_ownership: { Args: { target: string }; Returns: undefined };
       delete_expense: {
         Args: { expected_version: number; expense_id: string; target: string };
         Returns: undefined;
+      };
+      delete_goal_vault: {
+        Args: { command: Json; target: string };
+        Returns: Json;
+      };
+      delete_goal_vault_move: {
+        Args: { command: Json; target: string };
+        Returns: Json;
       };
       delete_income: { Args: { command: Json; target: string }; Returns: Json };
       household_access: {
@@ -326,6 +607,10 @@ export type Database = {
           expires_at: string;
           kind: string;
         }[];
+      };
+      household_activity: {
+        Args: { before?: number; target: string };
+        Returns: Json;
       };
       household_month: {
         Args: { target: string };
@@ -341,6 +626,7 @@ export type Database = {
         Args: { recipient: string; target: string; token_digest: string };
         Returns: string;
       };
+      leave_household: { Args: { target: string }; Returns: undefined };
       monthly_category_totals: {
         Args: { period_start: string; target: string };
         Returns: {
@@ -361,14 +647,49 @@ export type Database = {
           spent_cents: string;
         }[];
       };
+      move_goal_vault: {
+        Args: { command: Json; target: string };
+        Returns: Json;
+      };
+      my_ownership_offers: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          expires_at: string;
+          household_id: string;
+          household_name: string;
+        }[];
+      };
+      offer_ownership: {
+        Args: { member: string; target: string };
+        Returns: undefined;
+      };
       preview_opening: {
         Args: { command: Json; target: string };
         Returns: Json;
       };
+      record_denial: { Args: { kind: string }; Returns: undefined };
+      record_invitation_failure: {
+        Args: Record<PropertyKey, never>;
+        Returns: undefined;
+      };
+      record_sessions_signed_out: {
+        Args: Record<PropertyKey, never>;
+        Returns: undefined;
+      };
       redeem_invitation: { Args: { token: string }; Returns: string };
+      redeem_invitation_v2: { Args: { token: string }; Returns: Json };
+      refuse_invitation: { Args: { token: string }; Returns: undefined };
       remove_member: {
         Args: { member_id: string; target: string };
         Returns: undefined;
+      };
+      reopen_goal_vault: {
+        Args: { command: Json; target: string };
+        Returns: Json;
+      };
+      request_step_up: {
+        Args: { digest: string; salt: string };
+        Returns: Json;
       };
       revoke_invitation: {
         Args: { invitation_id: string; target: string };
@@ -394,6 +715,7 @@ export type Database = {
           category: Database["public"]["Enums"]["budget_category"];
           created_at: string;
           created_by: string;
+          goal_vault_id: string | null;
           household_id: string;
           id: string;
           payee: string;
@@ -408,11 +730,27 @@ export type Database = {
           isSetofReturn: false;
         };
       };
+      update_goal_vault: {
+        Args: { command: Json; target: string };
+        Returns: Json;
+      };
+      update_goal_vault_move: {
+        Args: { command: Json; target: string };
+        Returns: Json;
+      };
       update_income: { Args: { command: Json; target: string }; Returns: Json };
+      update_purchase: {
+        Args: { command: Json; target: string };
+        Returns: Json;
+      };
+      vault_snapshot: { Args: { query: Json; target: string }; Returns: Json };
+      verify_step_up: { Args: { code: string }; Returns: Json };
     };
     Enums: {
       budget_category:
         "Housing" | "Groceries" | "Transport" | "Leisure" | "Other";
+      goal_vault_category:
+        "holiday" | "home" | "car" | "emergency" | "education" | "other";
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -546,6 +884,14 @@ export const Constants = {
         "Transport",
         "Leisure",
         "Other",
+      ],
+      goal_vault_category: [
+        "holiday",
+        "home",
+        "car",
+        "emergency",
+        "education",
+        "other",
       ],
     },
   },

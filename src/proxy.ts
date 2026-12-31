@@ -27,6 +27,7 @@ export const config = {
     "/expenses",
     "/account",
     "/account/import",
+    "/vaults",
     "/invitations",
     "/invitations/accept",
     "/auth",

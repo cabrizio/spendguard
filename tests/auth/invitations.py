@@ -7,6 +7,7 @@ from playwright.sync_api import expect, sync_playwright
 from browser import launch
 from households import create
 from session import APP, MAIL, read_link, sign_in
+from step_up import step_up
 
 
 def button(page, name):
@@ -46,10 +47,11 @@ def follow(page, url):
 def exercise(browser):
     owner = browser.new_page(viewport={"width": 320, "height": 780})
     guest = browser.new_context(viewport={"width": 320, "height": 780}).new_page()
-    sign_in(owner, f"owner-{uuid4().hex}@example.test")
+    owner_email = f"owner-{uuid4().hex}@example.test"
+    sign_in(owner, owner_email)
     address = create(owner, "Maple", "Asia/Tokyo")
     target = parse_qs(urlparse(address).query)["household"][0]
-    owner.get_by_role("link", name="Manage access").click()
+    owner.get_by_role("link", name="Household access").click()
     expect(owner.get_by_text("No pending invitations.")).to_be_visible()
     management = owner.url
     email = f"guest-{uuid4().hex}@example.test"
@@ -58,6 +60,9 @@ def exercise(browser):
     assert owner.request.post(endpoint, headers={"Origin": "https://example.test"}, data=payload).status == 403
     previous, revoked = send(owner, email)
     assert owner.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    # 003: revoking and removing need an emailed code. One grant lasts ten
+    # minutes on this session and covers both (dialog covered in access.py).
+    step_up(owner, owner_email)
     button(owner, f"Revoke {email}").click()
     button(owner, "Cancel").click()
     button(owner, f"Revoke {email}").click()
@@ -91,7 +96,7 @@ def exercise(browser):
     button(guest, "Accept invitation").click()
     expect(guest).to_have_url(address)
     expect(guest.get_by_text("Member", exact=True)).to_be_visible()
-    expect(guest.get_by_role("link", name="Manage access")).to_have_count(0)
+    expect(guest.get_by_role("link", name="Household access")).to_have_count(0)
     assert guest.request.post(endpoint, headers={"Origin": APP}, data=payload).status == 403
     guest.goto(management)
     expect(guest.get_by_text("Household access is unavailable", exact=False)).to_be_visible()

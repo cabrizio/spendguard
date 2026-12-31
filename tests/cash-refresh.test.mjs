@@ -14,6 +14,8 @@ const initial = {
   today: "2024-04-30",
   revision: "9007199254740992",
   cashCents: "200000",
+  savedCents: "0",
+  combinedCents: "200000",
   opening: { date: "2024-04-01", cents: "0", assumed: true, version: 0 },
 };
 const changed = { ...initial, revision: "9007199254740993" };

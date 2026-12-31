@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { checked, localClient, signIn } from "./local-client.mjs";
+import { checked, localClient, signIn, stepUp } from "./local-client.mjs";
 
 // Exercise the live Data API as ordinary users, without a service key or SQL fixtures.
 const owner = localClient(),
@@ -339,7 +339,7 @@ async function cashScenarios(member_id) {
       token_digest: createHash("sha256").update(invite).digest("hex"),
     }),
   );
-  checked(await guest.rpc("redeem_invitation", { token: invite }));
+  checked(await guest.rpc("redeem_invitation_v2", { token: invite }));
   const shared = checked(await snapshot(guest, a.target));
   assert.deepEqual(shared.forecast, maple.forecast);
 
@@ -429,6 +429,7 @@ async function cashScenarios(member_id) {
       query: { candidates: [candidate(hex(), { cents: "777" })] },
     }),
   );
+  await stepUp(owner);
   checked(await owner.rpc("remove_member", { target: a.target, member_id }));
   await refused(
     guest.rpc("confirm_import", {
@@ -519,13 +520,14 @@ try {
       token_digest: createHash("sha256").update(token).digest("hex"),
     }),
   );
-  checked(await guest.rpc("redeem_invitation", { token }));
+  checked(await guest.rpc("redeem_invitation_v2", { token }));
   await cannotManage(guest, a);
   await cannotChange(guest, a.purchase);
   const mine = { ...a.purchase, expense_id: randomUUID(), cents: 100 };
   checked(await guest.rpc("create_expense", mine));
   await totals(guest, target, 2605);
   await totals(guest, b.target, 1300);
+  await stepUp(owner);
   checked(await owner.rpc("remove_member", { target, member_id }));
   await isolated(guest, a);
   await cannotChange(guest, mine);

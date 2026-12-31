@@ -108,6 +108,13 @@ figure is independent of page, selected month and filters.
 
 ### Forecast
 
+> **003 amendment (spec 003 FR-006).** Purchases paid from a goal vault
+> (`expenses.goal_vault_id is not null`) do not draw on the account. Exclude
+> them from history start, the three-month mean and current actual spending.
+> They still count in category budgets. Implemented by 003
+> `20261230000700_vault_purchases.sql` on top of 002's forecast inputs (003
+> T044).
+
 Read three consecutive complete months preceding the local current month.
 A month whose first day predates history start is incomplete. Missing history
 gives three unavailable periods. For a covered month with no expenses use

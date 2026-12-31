@@ -81,8 +81,11 @@ execFileSync("docker", psql, {
   begin;
   select gen_random_uuid() as actor, gen_random_uuid() as stranger, gen_random_uuid() as home \\gset
   insert into auth.users(id,email_confirmed_at) values (:'actor', now()), (:'stranger', now());
+  -- Household access requires a live Auth session (003 session guard).
+  insert into auth.sessions(id,user_id) values (:'actor', :'actor'), (:'stranger', :'stranger');
   set local role authenticated;
   select set_config('request.jwt.claim.sub', :'actor', true);
+  select set_config('request.jwt.claims', json_build_object('sub', :'actor', 'session_id', :'actor')::text, true);
   insert into public.households(id,name) values (:'home','Smoke test');
   insert into public.expenses(household_id,spent_on,payee,category,amount_cents)
      values (:'home', current_date,'Market','Groceries',2505);
@@ -93,6 +96,7 @@ execFileSync("docker", psql, {
     end if;
   end $$;
   select set_config('request.jwt.claim.sub', :'stranger', true);
+  select set_config('request.jwt.claims', json_build_object('sub', :'stranger', 'session_id', :'stranger')::text, true);
   do $$
   begin
     if exists (select from public.expenses) then raise exception 'Household data leaked';
@@ -101,6 +105,36 @@ execFileSync("docker", psql, {
   rollback;
   `,
 });
+// 003 outbox delivery needs pg_cron, pg_net and Supabase Vault, and must
+// reach Mailpit from inside the database container. Report, never print keys.
+const extensions = execFileSync(
+  "docker",
+  [
+    ...psql,
+    "-At",
+    "-c",
+    "select string_agg(name || '=' || coalesce(installed_version, 'available'), ' ' order by name) from pg_available_extensions where name in ('pg_cron','pg_net','supabase_vault')",
+  ],
+  { encoding: "utf8" },
+).trim();
+const mailpitFromDb = execFileSync(
+  "docker",
+  [
+    "exec",
+    "supabase_db_spendguard",
+    "curl",
+    "-s",
+    "-o",
+    "/dev/null",
+    "-w",
+    "%{http_code}",
+    "http://supabase_inbucket_spendguard:8025/livez",
+  ],
+  { encoding: "utf8" },
+).trim();
+console.log(
+  `Outbox prerequisites: ${extensions}; Mailpit from database: ${mailpitFromDb === "200" ? "reachable" : "unreachable"}`,
+);
 console.log(
   "Auth and test mail healthy, anonymous API denied, owner write/read and stranger isolation passed. Test rows rolled back.",
 );

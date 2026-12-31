@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { checked, localClient, signIn } from "./local-client.mjs";
+import { checked, localClient, signIn, stepUp } from "./local-client.mjs";
 
 async function actor(clients) {
   const client = localClient();
@@ -23,9 +23,10 @@ async function join(owner, target, guest) {
     }),
   );
   const joined = checked(
-    await guest.client.rpc("redeem_invitation", { token }),
+    await guest.client.rpc("redeem_invitation_v2", { token }),
   );
-  if (joined !== target) throw new Error("Local fixture membership failed");
+  if (joined?.household !== target)
+    throw new Error("Local fixture membership failed");
 }
 
 async function household(name, clients) {
@@ -42,6 +43,7 @@ async function household(name, clients) {
   const formerMember = await actor(clients);
   await join(owner, id, formerMember);
   // Keep the removed user's session active to test access after revocation.
+  await stepUp(owner.client);
   checked(
     await owner.client.rpc("remove_member", {
       target: id,

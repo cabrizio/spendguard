@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID as uuid } from "node:crypto";
 import { test } from "node:test";
-import { seedUser, testDatabase } from "./database.mjs";
+import { seedUser, testDatabase, grantStepUp } from "./database.mjs";
 import { candidate, confirmation, selection } from "./import-fixtures.mjs";
 
 const denied = { code: "42501" };
@@ -13,6 +13,8 @@ test("household import claims and atomic confirmation", async (t) => {
   const owner = await seedUser(db),
     member = await seedUser(db),
     outsider = await seedUser(db);
+  // 003: removing members and revoking invitations need a step-up grant.
+  await grantStepUp(db, owner);
   async function sql(query, params = []) {
     try {
       return (await db.query(query, params)).rows;
