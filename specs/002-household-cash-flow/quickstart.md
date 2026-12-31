@@ -215,8 +215,9 @@ and `kind`. Expenses use `expense` with `payee` and `category`. Credits use
 
 `npm test` runs the [calculation tests](../../tests/forecast.test.mjs) and the
 embedded [history tests](../../tests/forecast-history.test.mjs) against the
-[expectation](../../supabase/migrations/20261229000800_salary_expectations.sql)
-and [forecast input](../../supabase/migrations/20261229000900_forecast_inputs.sql)
+[expectation](../../supabase/migrations/20261229000800_salary_expectations.sql),
+[forecast input](../../supabase/migrations/20261229000900_forecast_inputs.sql)
+and [opt-in](../../supabase/migrations/20261229001000_forecast_opt_in.sql)
 migrations. A scenario reports TODO if its migration is absent, and
 `FORECAST_HISTORY_STRICT=1` fails instead. The
 scenarios derive the window from the snapshot's `today`, so they follow the
@@ -225,7 +226,7 @@ real local calendar.
 | Database call | Input | Result |
 | --- | --- | --- |
 | `set_expectation(target, command)` | `requestId`, `month` (`YYYY-MM`), nonnegative `cents` and `expectedVersion` (0 creates) | `requestId`, `key` (the month) and `version`. Owner only. A replay returns the first result. |
-| `cash_snapshot(target, query)` statement view | Unchanged | Adds `forecast` with `historyStart`, three source `months` with `expensesCents`, `current` month `salaryCents` and `expensesCents`, and `expectations.current` and `.next` with `month`, `cents` (null when unset) and `version` |
+| `cash_snapshot(target, query)` statement view | Add `"forecast": true`, also in `known` | Adds `forecast` with `historyStart`, three source `months` with `expensesCents`, `current` month `salaryCents` and `expensesCents`, and `expectations.current` and `.next` with `month`, `cents` (null when unset) and `version` |
 
 The route turns these inputs into the six outputs with the
 [calculation](../../src/lib/cash-flow/forecast.ts). Its `forecast` field adds
@@ -358,4 +359,5 @@ names alongside automated WCAG 2.2 AA checks. Use five new volunteers and
 synthetic data for SC-004. At least four must enter salary and explain today's
 cash, budget remaining and projected closing cash unaided within three minutes.
 Record anonymous outcomes separately from [the MVP trial](../001-family-budget/usability.md).
-Missing human results remain pending. Record them in [release.md](release.md#human-evidence-t051).
+Missing human results remain pending. Run the sessions with the [moderator guide](usability.md)
+and record them in [trial-results.json](trial-results.json).

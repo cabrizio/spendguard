@@ -13,8 +13,9 @@ import { seedUser, testDatabase } from "./database.mjs";
 //   saved estimate. expectedVersion 0 creates, n updates version n. Returns
 //   { requestId, key: month, version }. Replays return the first result.
 //
-// cash_snapshot statement views add the raw forecast inputs for the household
-// month, independent of the selected statement month and page:
+// cash_snapshot statement views with "forecast": true add the raw forecast
+// inputs for the household month, independent of the selected statement month
+// and page. Without the flag a statement keeps its pre-US3 shape (T049):
 //   forecast: {
 //     historyStart,  earliest opening, expense or income date, or null
 //     months: [{ month, expensesCents }] x3, the months before today's, oldest first
@@ -24,7 +25,7 @@ import { seedUser, testDatabase } from "./database.mjs";
 //   }
 // The route applies src/lib/cash-flow/forecast.ts to these inputs (T045).
 const expectations = "20261229000800_salary_expectations.sql";
-const inputs = "20261229000900_forecast_inputs.sql";
+const inputs = "20261229001000_forecast_opt_in.sql";
 const denied = { code: "42501" };
 const conflict = { code: "PT409" };
 const invalid = { code: "PT400" };
@@ -106,7 +107,7 @@ test("salary expectations and forecast history", async (t) => {
       const read = (query) => rpc("cash_snapshot", query);
       const summary = () => read({ view: "summary" });
       const statement = (selection = {}) =>
-        read({ view: "statement", ...selection });
+        read({ view: "statement", forecast: true, ...selection });
       const { today } = await summary();
       const month = today.slice(0, 7);
       const expect = (fields) =>
@@ -547,7 +548,7 @@ test("salary expectations and forecast history", async (t) => {
       assert.deepEqual(await history(), [day(first, 1), ["2000", "0", "1000"]]);
 
       // A conditional read after a backdated change is never unchanged.
-      const query = { view: "statement" };
+      const query = { view: "statement", forecast: true };
       const seen = await read(query);
       const known = {
         ...query,
@@ -638,7 +639,7 @@ test("salary expectations and forecast history", async (t) => {
     "expectation versions and stale writes appear in conditional reads",
     [expectations, inputs],
     async ({ home, month, expect, read, rpc }) => {
-      const query = { view: "statement" };
+      const query = { view: "statement", forecast: true };
       const validator = (snapshot) => ({
         ...query,
         pageUserId: owner,
@@ -685,6 +686,48 @@ test("salary expectations and forecast history", async (t) => {
       assert.deepEqual(
         (await read(query)).forecast.expectations,
         third.forecast.expectations,
+      );
+    },
+  );
+
+  await scenario(
+    "statements omit forecast inputs unless they opt in",
+    [expectations, inputs],
+    async ({ home, month, today, expense, read, statement }) => {
+      await expense(today, 2505);
+      // Builds before US3 send no flag and receive the original statement.
+      const plain = await read({ view: "statement" });
+      const { forecast, ...rest } = await statement();
+      assert.equal("forecast" in plain, false);
+      assert.deepEqual(rest, plain);
+      assert.equal(forecast.current.month, month);
+      for (const query of [
+        { view: "statement", forecast: false },
+        { view: "statement", forecast: "true" },
+        { view: "statement", forecast: 1 },
+        { view: "summary", forecast: true },
+      ])
+        await assert.rejects(read(query), invalid, JSON.stringify(query));
+      // A validator for one shape never matches the other.
+      const known = {
+        view: "statement",
+        pageUserId: owner,
+        household: home,
+        revision: plain.revision,
+        today: plain.today,
+      };
+      assert.deepEqual(await read({ view: "statement", known }), {
+        unchanged: true,
+      });
+      const full = await read({ view: "statement", forecast: true, known });
+      assert.equal(full.forecast.current.month, month);
+      assert.deepEqual(
+        await read({
+          view: "statement",
+          forecast: true,
+          known: { ...known, forecast: true },
+        }),
+        { unchanged: true },
       );
     },
   );

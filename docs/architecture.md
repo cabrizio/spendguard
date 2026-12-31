@@ -187,8 +187,9 @@ to the household, so identical rows in two households never block each other.
 
 ### Forecast
 
-[`cash_snapshot`](../supabase/migrations/20261229000900_forecast_inputs.sql)
-adds raw inputs to statement views: history start, the three household
+[`cash_snapshot`](../supabase/migrations/20261229001000_forecast_opt_in.sql)
+adds raw inputs to statement views that pass `"forecast": true`, which the
+server loader always does: history start, the three household
 months before the current one, this month's salary and spending through
 today, and both salary expectations with versions. The server applies the
 pure [calculation](../src/lib/cash-flow/forecast.ts) once and sends six
@@ -222,11 +223,11 @@ after switching to a branch with new migrations.
 
 ### Release conditions
 
-Migration `20261229000900_forecast_inputs.sql` adds `forecast` to statement
-snapshots, and builds before US3 reject those statements. Deploy it together
-with the application, or make the inputs opt-in, before relying on the
-previous build for rollback. See [release.md](../specs/002-household-cash-flow/release.md)
-for the remaining checks, including the five-volunteer SC-004 observation.
+Deploy the 002 migrations before the application. Without the opt-in flag
+`cash_snapshot` returns the pre-US3 statement, so the previous build keeps
+working and stays a rollback target. Release still waits for the
+five-volunteer SC-004 observation recorded in
+[release.md](../specs/002-household-cash-flow/release.md).
 
 ## Verification
 

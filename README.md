@@ -138,12 +138,16 @@ forecast says which month is missing instead of showing a misleading zero.
 The [calculation](src/lib/cash-flow/forecast.ts) and the PGlite
 [history](tests/forecast-history.test.mjs) and [upgrade](tests/forecast-upgrade.test.mjs)
 tests run with `npm test`. For an existing local stack, review the
-[salary expectation](supabase/migrations/20261229000800_salary_expectations.sql)
-and [forecast input](supabase/migrations/20261229000900_forecast_inputs.sql)
-migrations, then run `npx supabase migration up --local`. Every app sharing
-the local database needs this code, or its statements become unavailable.
+[salary expectation](supabase/migrations/20261229000800_salary_expectations.sql),
+[forecast input](supabase/migrations/20261229000900_forecast_inputs.sql) and
+[opt-in](supabase/migrations/20261229001000_forecast_opt_in.sql) migrations,
+then run `npx supabase migration up --local`. Older checkouts sharing the
+local database keep working, because they never request forecast inputs.
 With `npm run dev:local` running, `npm run test:forecast` runs the
 [live forecast checks](specs/002-household-cash-flow/quickstart.md#forecast-tests).
+The [cash flow trial guide](specs/002-household-cash-flow/usability.md) covers the
+SC-004 sessions: `npm run trial:cash` prepares each volunteer's household and
+`npm run trial:cash:score` checks the anonymous results.
 Routes, permissions and release conditions are summarized in the
 [architecture](docs/architecture.md#household-cash-flow-feature-002).
 

@@ -109,10 +109,16 @@ export async function loadCashSnapshot({
       (known.view === "statement" &&
         known.month === selection.month &&
         known.page === selection.page));
+  // Statements opt in to forecast inputs so builds before US3 keep the
+  // original shape. A validator must name the same selection to match.
+  const flag = selection.view === "statement" ? { forecast: true } : {};
+  const query = conditional
+    ? { ...selection, ...flag, known: { ...known, ...flag } }
+    : { ...selection, ...flag };
   try {
     const { data, error } = await client.rpc("cash_snapshot", {
       target: household,
-      query: conditional ? parsed.data : selection,
+      query,
     });
     if (error) return failure(error.code);
     if (data === null) return failure("42501");

@@ -60,7 +60,7 @@ async function grants(sql) {
     order by 1, 2, 3, 4`);
 }
 
-test("populated upgrade keeps every existing read, total and grant and only adds forecast", async (t) => {
+test("populated upgrade keeps every existing read, total and grant and adds an opt-in forecast", async (t) => {
   const { db, applyRemaining } = await stagedDatabase(t, beforeForecast);
   const { sql, login, rpc } = client(db);
   const owner = await seedUser(db),
@@ -163,15 +163,14 @@ test("populated upgrade keeps every existing read, total and grant and only adds
     );
 
   await login(member);
-  const after = await reads();
-  // Summaries and the 001 budget reads are identical. Statements gain only
-  // the forecast inputs, which the previous app does not accept.
-  for (const view of ["summary", "totals", "categories", "replay"])
-    assert.deepEqual(after[view], before[view], view);
-  for (const view of ["april", "current"]) {
-    const { forecast, ...rest } = after[view];
-    assert.deepEqual(rest, before[view], view);
-    assert.equal("forecast" in before[view], false);
+  // Every read a build before US3 makes is identical, statements included,
+  // so that build stays a safe rollback target.
+  assert.deepEqual(await reads(), before);
+  for (const month_ of ["2024-04", undefined]) {
+    const query = { view: "statement", forecast: true };
+    if (month_) query.month = month_;
+    const { forecast, ...rest } = await rpc("cash_snapshot", home, query);
+    assert.deepEqual(rest, month_ ? before.april : before.current);
     assert.equal(forecast.historyStart, "2024-03-31");
     assert.deepEqual(forecast.months[1], {
       month: shift(month, -2),
@@ -207,7 +206,8 @@ test("imported purchases enter the forecast average once", async (t) => {
     [home, owner],
   );
   await login(owner);
-  const statement = () => rpc("cash_snapshot", home, { view: "statement" });
+  const statement = () =>
+    rpc("cash_snapshot", home, { view: "statement", forecast: true });
   const month = (await statement()).today.slice(0, 7);
   const inside = {
     ...selection("expense", "2505"),
@@ -271,7 +271,10 @@ test("a backup restored into a separate database reads identically", async (t) =
   });
   const reads = async (target) => ({
     summary: await rpc("cash_snapshot", target, { view: "summary" }),
-    statement: await rpc("cash_snapshot", target, { view: "statement" }),
+    statement: await rpc("cash_snapshot", target, {
+      view: "statement",
+      forecast: true,
+    }),
   });
   const original = await reads(home);
   await db.exec("reset role");
@@ -284,7 +287,10 @@ test("a backup restored into a separate database reads identically", async (t) =
   assert.deepEqual(
     {
       summary: await copy.rpc("cash_snapshot", home, { view: "summary" }),
-      statement: await copy.rpc("cash_snapshot", home, { view: "statement" }),
+      statement: await copy.rpc("cash_snapshot", home, {
+        view: "statement",
+        forecast: true,
+      }),
     },
     original,
   );

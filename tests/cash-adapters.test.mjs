@@ -96,6 +96,9 @@ function served(data) {
   };
 }
 const inputs = forecastInputs(today);
+// The loader opts statements, and their validators, in to forecast inputs.
+const sent = (input) =>
+  input.view === "statement" ? { ...input, forecast: true } : input;
 const snapshot = { ...summary, statement, forecast: inputs };
 const proposal = { date: today, cents: "-500" };
 const preview = {
@@ -162,7 +165,10 @@ test("snapshots preserve wide strings, aliases, defaults and unavailable pre-ope
     const ctx = context(input, ok(data));
     assert.deepEqual(await loadCashSnapshot(ctx), ok(served(data)));
     assert.deepEqual(ctx.calls, [
-      { name: "cash_snapshot", args: { target: household, query: input } },
+      {
+        name: "cash_snapshot",
+        args: { target: household, query: sent(input) },
+      },
     ]);
   }
 });
@@ -171,7 +177,10 @@ test("only exact scope can yield unchanged and missing household data denies acc
   const unchanged = { unchanged: true };
   const ctx = context({ ...query, known }, ok(unchanged));
   assert.deepEqual(await loadCashSnapshot(ctx), unchanged);
-  assert.deepEqual(ctx.calls[0].args.query.known, known);
+  assert.deepEqual(ctx.calls[0].args.query, {
+    ...sent(query),
+    known: sent(known),
+  });
   for (const patch of [
     { household: uuid() },
     { pageUserId: uuid() },
@@ -183,7 +192,7 @@ test("only exact scope can yield unchanged and missing household data denies acc
       ok(snapshot),
     );
     assert.deepEqual(await loadCashSnapshot(changed), ok(served(snapshot)));
-    assert.deepEqual(changed.calls[0].args.query, query);
+    assert.deepEqual(changed.calls[0].args.query, sent(query));
   }
   assert.deepEqual(
     await loadCashSnapshot(context(query, ok(unchanged))),

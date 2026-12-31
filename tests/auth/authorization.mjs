@@ -119,7 +119,7 @@ const PRIVATE = [
   "200000",
   "25.05",
 ];
-const april = { view: "statement", month: "2024-04", page: 1 };
+const april = { view: "statement", month: "2024-04", page: 1, forecast: true };
 const rpcs = [
   "cash_snapshot",
   "preview_opening",
