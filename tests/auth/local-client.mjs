@@ -1,3 +1,4 @@
+import { createServerClient } from "@supabase/ssr";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
@@ -115,4 +116,26 @@ export async function stepUp(client) {
   checked(await client.rpc("request_step_up", { salt, digest }));
   const verified = checked(await client.rpc("verify_step_up", { code }));
   if (verified?.status !== "verified") throw new Error("Local step-up failed");
+}
+
+// Encode a live session as the app's HTTP-only Supabase cookies.
+export async function cookieHeader(client) {
+  const {
+    data: { session },
+  } = await client.auth.getSession();
+  const jar = new Map();
+  const server = createServerClient(api, client.supabaseKey, {
+    cookies: {
+      getAll: () => [...jar].map(([name, value]) => ({ name, value })),
+      setAll: (cookies) =>
+        cookies.forEach(({ name, value }) => jar.set(name, value)),
+    },
+  });
+  checked(
+    await server.auth.setSession({
+      access_token: session.access_token,
+      refresh_token: session.refresh_token,
+    }),
+  );
+  return [...jar].map(([n, v]) => `${n}=${v}`).join("; ");
 }

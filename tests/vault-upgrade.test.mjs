@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { randomUUID as uuid } from "node:crypto";
 import { test } from "node:test";
-import { seedUser, stagedDatabase } from "./database.mjs";
+import { PGlite } from "@electric-sql/pglite";
+import { actAs, grantStepUp, seedUser, stagedDatabase } from "./database.mjs";
+import { uuid as newId, vaultFixture } from "./vault-fixture.mjs";
 
 // 003 T054 (embedded part): apply the 003 migrations to a populated 002
 // database. Every read the 002 build makes stays identical, its writes keep
@@ -192,4 +194,105 @@ test("populated 002 upgrade keeps every 002 read, write and grant", async (t) =>
     BigInt(after.cashCents) - BigInt(before.owner.summary.cashCents),
     -3000n,
   );
+});
+
+// T054: a backup of a populated 003 database restores elsewhere with
+// identical figures, the same queued emails and the same permissions.
+test("a 003 backup restored into a separate database reads identically", async (t) => {
+  const f = await vaultFixture(t);
+  const uuid = newId;
+  const holiday = (
+    await f.create(f.sam, { name: "Holiday", targetCents: "120000" })
+  ).key;
+  const sofa = (await f.create(f.alex, { name: "Sofa", targetCents: "50000" }))
+    .key;
+  const moveIn = {
+    requestId: uuid(),
+    id: uuid(),
+    vault: holiday,
+    direction: "in",
+    date: f.today,
+    amountCents: "40000",
+  };
+  await f.rpc(f.sam, "move_goal_vault", f.maple, moveIn);
+  await f.move(f.alex, sofa, "in", "10000");
+  await f.rpc(f.sam, "create_purchase", f.maple, {
+    requestId: uuid(),
+    id: uuid(),
+    date: f.today,
+    category: "Leisure",
+    payee: "Flights",
+    amountCents: "15000",
+    vault: holiday,
+  });
+  const [{ version }] = await f.q(
+    "select version from goal_vaults where id=$1",
+    [sofa],
+  );
+  await f.rpc(f.sam, "close_goal_vault", f.maple, {
+    requestId: uuid(),
+    vault: sofa,
+    expectedVersion: version,
+    disposition: "returned",
+    holdingCents: "10000",
+  });
+  await grantStepUp(f.db, f.sam);
+  await f.as(f.sam, "select remove_member($1,$2)", [f.maple, f.alex]);
+
+  const reads = async (db) => {
+    const as = async (sql, args) => {
+      await actAs(db, f.sam);
+      try {
+        return (await db.query(sql, args)).rows[0].r;
+      } finally {
+        await db.exec("reset role");
+      }
+    };
+    return {
+      vaults: await as("select vault_snapshot($1,$2) r", [f.maple, {}]),
+      detail: await as("select vault_snapshot($1,$2) r", [
+        f.maple,
+        { vault: holiday },
+      ]),
+      cash: await as("select cash_snapshot($1,$2) r", [
+        f.maple,
+        { view: "statement", forecast: true, vaults: true },
+      ]),
+      activity: await as("select household_activity($1) r", [f.maple]),
+      outbox: (
+        await db.query(
+          "select kind, recipient_user_id, params from private.mail_outbox order by id",
+        )
+      ).rows,
+    };
+  };
+  const original = await reads(f.db);
+  assert.ok(original.outbox.length > 0);
+
+  const restored = new PGlite({ loadDataDir: await f.db.dumpDataDir("gzip") });
+  t.after(() => restored.close());
+  assert.deepEqual(await reads(restored), original);
+
+  // The copy replays retries and enforces the same permissions.
+  await actAs(restored, f.sam);
+  try {
+    const { rows } = await restored.query("select move_goal_vault($1,$2) r", [
+      f.maple,
+      moveIn,
+    ]);
+    assert.equal(rows[0].r.key, moveIn.id);
+  } finally {
+    await restored.exec("reset role");
+  }
+  // Alex was removed before the backup and still reads nothing.
+  await actAs(restored, f.alex);
+  try {
+    const { rows } = await restored.query("select vault_snapshot($1,$2) r", [
+      f.maple,
+      {},
+    ]);
+    assert.equal(rows[0].r, null);
+  } finally {
+    await restored.exec("reset role");
+  }
 });

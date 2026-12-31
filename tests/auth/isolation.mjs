@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { createServerClient } from "@supabase/ssr";
 import { functions, routes, tables } from "../isolation/entry-points.mjs";
-import { checked, localClient, signIn } from "./local-client.mjs";
+import { checked, cookieHeader, localClient, signIn } from "./local-client.mjs";
 import { withVaultFixtures } from "./vault-fixtures.mjs";
 
 // 003 T009: the live counterpart of tests/isolation/denial.test.mjs. Drives
@@ -11,29 +10,6 @@ import { withVaultFixtures } from "./vault-fixtures.mjs";
 // a revoked session and a dual member, using real Maple IDs. Each answer must
 // match the answer for a random ID, and Maple must be unchanged.
 const app = "http://127.0.0.1:3000";
-const api = "http://127.0.0.1:54321";
-
-// Encode a live session as the app's HTTP-only Supabase cookies.
-async function cookieHeader(client) {
-  const {
-    data: { session },
-  } = await client.auth.getSession();
-  const jar = new Map();
-  const server = createServerClient(api, client.supabaseKey, {
-    cookies: {
-      getAll: () => [...jar].map(([name, value]) => ({ name, value })),
-      setAll: (cookies) =>
-        cookies.forEach(({ name, value }) => jar.set(name, value)),
-    },
-  });
-  checked(
-    await server.auth.setSession({
-      access_token: session.access_token,
-      refresh_token: session.refresh_token,
-    }),
-  );
-  return [...jar].map(([n, v]) => `${n}=${v}`).join("; ");
-}
 
 async function seed({ maple, sam }) {
   const expense = randomUUID();

@@ -2,7 +2,7 @@
 
 [Tasks](tasks.md) · [Plan](plan.md#rollout-and-recovery) · [Quickstart](quickstart.md)
 
-**Status** Pending. Fill in each section as its task completes. Record only
+**Status** Pending: T056 volunteers and the open items below. Record only
 synthetic data and anonymous observations.
 
 ## Platform prerequisites (T004)
@@ -76,11 +76,38 @@ and the original token is refused everywhere.
 
 ## Isolation and alerts (T036)
 
-Not yet run.
+Done 2026-12-31 on the local stack.
+
+- Denial-response parity: the live `test:isolation` suite matched every
+  entry point and household route against a random ID for the stranger,
+  former member, revoked device and mixing personas.
+- `npm run test:timings` (SC-004): 20 denied `/vaults/snapshot` requests as a
+  stranger returned the same 403 and body as a random household ID. The
+  operator alert to `ops@example.test` arrived 29.3 s after the 20th denial.
+- Quickstart B1–B4 and C5–C6 are covered by the live isolation, vault, access
+  and invitation suites, all passing.
 
 ## Rollout rehearsal (T054)
 
-Not yet run.
+2026-12-31.
+
+- Fresh database: every PGlite suite applies all migrations from empty.
+- Populated upgrade: `tests/vault-upgrade.test.mjs` applies 003 to a
+  populated 002 database. Every 002 read (statements, forecast, category
+  totals, opening preview) stays identical for owner and member, 002 writes
+  keep working, and grants change only for 003 objects plus the deliberate
+  `redeem_invitation` (v1) revocation.
+- Backup and restore: the same file restores a populated 003 database (two
+  vaults, moves, a vault purchase, a returned close, a removal, queued
+  emails) into a separate database. Figures, history, activity and outbox
+  rows are identical, retries replay, and the removed member reads nothing.
+- Cron pause and resume on the local stack: with the job paused, a queued
+  alert stayed pending for 70 s and nothing was sent. After resuming it was
+  delivered within 62 s, together with an older pending row. Nothing was
+  lost.
+- Not done: running the previous (002) app build itself against the 003
+  schema. The database-level checks above pass, and the one known break is
+  invitation acceptance through v1.
 
 ## Known limitations and follow-ups
 
@@ -120,8 +147,20 @@ Partial, 2026-12-31, local stack with `npm run dev:local`.
 - Signing out other devices denied the other browser well within one minute
   (household access suite).
 
-Not yet recorded: the SC-004/005/006/008 timings and the manual Quickstart
-A–D walkthrough.
+Timings (`npm run test:timings`, 2026-12-31):
+
+| Criterion | Measured | Limit |
+| --- | --- | --- |
+| SC-004 operator alert after 20 denials | 29.3 s, responses identical to a random ID | 5 min |
+| SC-005 removed member's next request | Denied at once on the Data API and the route | Next request |
+| SC-005 open screens cleared after removal | Live vault and account suites assert under 5 s | 5 s |
+| SC-006 100 identical submissions | 1 change for a move and for a vault purchase | Exactly 1 |
+| SC-008 join, leave, misuse emails | 9.8 s each, no amounts or links | 5 min |
+| SC-008 removal email | 29.8 s, no amounts or links | 5 min |
+
+Email latency follows the 30-second outbox job. The Data API logging
+limitation (research §8) stands: direct reads that RLS filters to zero rows
+are not recorded as denials. Not done: the manual Quickstart A–D walkthrough.
 
 ### Defects the live run found, all fixed
 
@@ -149,6 +188,16 @@ A–D walkthrough.
   once under load and passed on rerun. 003 does not touch the PDF worker.
 
 ### Open before release
+
+- T056: five first-time volunteers (SC-001, SC-007).
+- PDF import, reported in manual testing and out of 003 scope:
+  - Non-USD statements are refused by 002 design (FR-005, FR-006).
+    Multi-currency needs its own spec.
+  - "Use a horizontal, unrotated document" rejects a whole PDF if any single
+    text item is rotated, such as a vertical margin label. This rule is in no
+    002 spec, contract or test and is likely a false positive. Fix in a 002
+    follow-up. `scripts/pdf-diagnose.mjs` (uncommitted) prints per-page counts
+    of horizontal and rotated text without any content.
 
 - The 002 shared-refresh checks in `npm run test:account` (both browsers
   show a change within five seconds) failed intermittently: two different

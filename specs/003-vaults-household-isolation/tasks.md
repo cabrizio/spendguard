@@ -166,7 +166,7 @@ purchases, so no state exists where they count toward the forecast. Tasks T006�
   Apply [data-model.md](data-model.md#access-and-security) for `private.invitation_failures.id`, `private.invitation_failures.user_id`, `private.invitation_failures.household_id`, `private.invitation_failures.reason` and `private.invitation_failures.failed_at`.
 - [X] T034 [US2] Switch the accept path in `src/app/invitations/action/route.ts` to `redeem_invitation_v2`. Record malformed tokens, return 429 with `retryAt`, and give every failure reason the same 409 body. Update `src/app/invitations/accept/accept.tsx` to show the retry time. Add the new functions to `tests/isolation/entry-points.mjs`.
 - [X] T035 [US2] Harden client scope in `src/components/use-vault-snapshot.ts` and the `src/app/vaults/` forms. Discard drafts, pending commands and responses on a change of user or household, on 401 or 403, and on sign-out. Verify `private, no-store` on every vault response and on the `/vaults` page.
-- [ ] T036 [US2] Run T008, T009, T028–T030 and [Quickstart B1–B4, C5–C6](quickstart.md#b-isolation-us2). Record denial-response parity and operator-alert timing in `specs/003-vaults-household-isolation/release.md`.
+- [X] T036 [US2] Run T008, T009, T028–T030 and [Quickstart B1–B4, C5–C6](quickstart.md#b-isolation-us2). Record denial-response parity and operator-alert timing in `specs/003-vaults-household-isolation/release.md`.
 
 **Checkpoint** Every vault entry passes the four-persona denial suite, removal and switching leave no data behind, and probing raises one operator alert.
 
