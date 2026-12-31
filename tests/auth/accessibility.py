@@ -1,5 +1,10 @@
 """Live WCAG checks and keyboard walkthrough on isolated local fixtures."""
+from datetime import date, datetime, timezone
 from pathlib import Path
+import re
+import subprocess
+from tempfile import TemporaryDirectory
+from urllib.parse import parse_qs, urlparse
 from uuid import uuid4
 
 from playwright.sync_api import expect, sync_playwright
@@ -8,7 +13,17 @@ from households import budget_remaining
 from invitations import button, follow, read_invitation
 from session import APP, read_link
 
-AXE = Path(__file__).resolve().parents[2] / "node_modules/axe-core/axe.min.js"
+ROOT = Path(__file__).resolve().parents[2]
+AXE = ROOT / "node_modules/axe-core/axe.min.js"
+
+
+def shift(month, offset):
+    index = month.year * 12 + month.month - 1 + offset
+    return date(index // 12, index % 12 + 1, 1)
+
+
+def month_name(month):
+    return month.strftime("%B %Y")
 
 
 def tab_to(page, target):
@@ -33,7 +48,7 @@ def activate(page, name, role="button"):
 
 def enter(page, label, value):
     tab_to(page, page.get_by_label(label, exact=True))
-    page.keyboard.press("Control+a")
+    page.keyboard.press("ControlOrMeta+a")
     page.keyboard.type(value)
 
 
@@ -55,12 +70,19 @@ class Audit:
             result = page.evaluate("""async () => {
                 await document.fonts.ready;
                 await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                // Measure settled colors, not a control mid-way through a fade.
+                await Promise.all(document.getAnimations().map(a => a.finished.catch(() => {})));
                 const {violations, incomplete} = await axe.run(document, {
                     runOnly: {type:"tag",values:["wcag2a","wcag2aa","wcag21a","wcag21aa","wcag22aa"]},
                     resultTypes:["violations","incomplete"]
                 });
                 return {
-                    issues: violations.map(v => v.id + " (" + v.nodes.length + ")"),
+                    // Name the failing elements and axe's reason, never their text.
+                    issues: violations.map(v => v.id + " (" + v.nodes.length + "): " +
+                        v.nodes.map(n => n.target.join(" ") + " " +
+                            (n.any[0]?.data?.contrastRatio ? "ratio " + n.any[0].data.contrastRatio +
+                             " " + n.any[0].data.fgColor + " on " + n.any[0].data.bgColor : ""))
+                        .join("; ")),
                     manual: incomplete.map(v => v.id),
                     fits: document.documentElement.scrollWidth <= innerWidth &&
                         [...document.querySelectorAll("dialog[open]")].every(d => d.scrollWidth <= d.clientWidth)
@@ -81,8 +103,85 @@ class Audit:
         print("Keyboard workflow, reflow and automated WCAG checks passed.")
 
 
+def forecast_journey(page, audit):
+    """US3. Owner keyboard editor, validation, focus return and shortfall text."""
+    household = parse_qs(urlparse(page.url).query)["household"][0]
+    current = datetime.now(timezone.utc).date().replace(day=1)
+    following = shift(current, 1)
+    forecast = page.get_by_role("region", name="Next month forecast", exact=True)
+    expect(forecast).to_contain_text("incomplete")
+    audit.scan(page, "forecast missing inputs")
+
+    name = f"Set expected salary for {month_name(following)}"
+    activate(page, name)
+    dialog = page.get_by_role("dialog")
+    enter(page, "Expected salary (USD)", "1.001")
+    activate(page, "Save expected salary")
+    salary = dialog.get_by_label("Expected salary (USD)")
+    expect(salary).to_be_focused()
+    expect(salary).to_have_attribute("aria-invalid", "true")
+    audit.scan(page, "expectation validation")
+    enter(page, "Expected salary (USD)", "200")
+    activate(page, "Save expected salary")
+    expect(dialog).to_have_count(0)
+    expect(button(page, name)).to_be_focused()
+    expect(page.get_by_role("status").filter(has_text="Expected salary saved.")).to_have_count(1)
+
+    # Three complete months of synthetic history reveal the full breakdown.
+    for offset in (-3, -2, -1):
+        response = page.request.post(
+            f"{APP}/expenses/write", headers={"Origin": APP}, max_redirects=0,
+            data={"household": household, "action": "create", "id": str(uuid4()),
+                  "category": "Groceries", "date": shift(current, offset).isoformat(),
+                  "amount": "1000.00", "payee": "Market"})
+        assert response.status == 204, "Could not prepare forecast history"
+    activate(page, f"Set expected salary for {month_name(current)}")
+    enter(page, "Expected salary (USD)", "0")
+    activate(page, "Save expected salary")
+    expect(dialog).to_have_count(0)
+    # $100.00 received minus $3,000.00 spent, less $1,000.00 still to spend,
+    # then $200.00 salary against $1,000.00 average spending.
+    expect(forecast.get_by_role("note")).to_have_text(
+        re.compile(r"^Projected shortfall of \$4,700\.00 by "))
+    audit.scan(page, "forecast shortfall")
+
+
+def pdf_journey(page, audit, files):
+    """US2. Reach each review control by keyboard and scan review and rejection."""
+    activate(page, "Import PDF", "link")
+    upload = page.get_by_label("PDF file", exact=True)
+    expect(upload).to_be_enabled()
+    audit.scan(page, "pdf import")
+    tab_to(page, page.get_by_label("Document type", exact=True))
+    tab_to(page, upload)
+    # Browsers open the operating system picker here. Supply the file directly.
+    upload.set_input_files(files / "statement.pdf")
+    rows = page.get_by_role("list", name="Review entries").get_by_role("listitem")
+    expect(rows).to_have_count(3)
+    first = rows.first
+    category = first.get_by_label("Category", exact=True)
+    tab_to(page, category)
+    # Include stays disabled until each entry has a classification.
+    category.select_option(label="Groceries")
+    tab_to(page, first.get_by_label("Include", exact=True))
+    page.keyboard.press("Space")
+    expect(first.get_by_label("Include", exact=True)).to_be_checked()
+    audit.scan(page, "pdf review")
+    activate(page, "Cancel review")
+    expect(rows).to_have_count(0)
+    upload.set_input_files(files / "malformed.pdf")
+    expect(page.get_by_role("main").get_by_role("alert")).to_be_visible()
+    audit.scan(page, "pdf rejection")
+    activate(page, "Account", "link")
+    expect(page.get_by_role("region", name="Monthly statement")).to_be_visible()
+
+
 def exercise(browser):
     audit = Audit()
+    directory = TemporaryDirectory()
+    files = Path(directory.name)
+    subprocess.run(["node", str(ROOT / "tests/fixtures/cash-flow/generate.mjs"), str(files)],
+                   check=True, capture_output=True)
     page = browser.new_page(viewport={"width": 320, "height": 800})
     page.goto(APP)
     demo_button = button(page, "Add expense")
@@ -197,6 +296,8 @@ def exercise(browser):
     audit.scan(page, "income deletion")
     page.keyboard.press("Escape")
     expect(button(page, "Edit Payroll")).to_be_focused()
+    forecast_journey(page, audit)
+    pdf_journey(page, audit, files)
 
     activate(page, "Households", "link")
     activate(page, "Manage access", "link")
@@ -217,6 +318,7 @@ def exercise(browser):
     activate(page, "Not now")
     activate(page, "Sign out")
     expect(page).to_have_url(f"{APP}/auth")
+    directory.cleanup()
     audit.finish()
 
 

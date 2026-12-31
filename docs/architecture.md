@@ -122,6 +122,112 @@ contains only pending invitations and current members. Direct membership
 writes remain unavailable to application users. Removal preserves ledger
 attribution. Existing RLS policies enforce loss of access on the next query.
 
+## Household cash flow (feature 002)
+
+Feature 002 adds a shared account statement, PDF review and a next-month
+forecast. Its [specification](../specs/002-household-cash-flow/spec.md),
+[data model](../specs/002-household-cash-flow/data-model.md) and
+[contracts](../specs/002-household-cash-flow/contracts/account.md) are the
+reference. Its release status is tracked separately in
+[release.md](../specs/002-household-cash-flow/release.md) and does not
+change the demo or the feature 001 release.
+
+### Routes
+
+| Route | Purpose |
+| --- | --- |
+| `/account?household=&month=&page=` | Protected statement, income and opening editors, and the forecast |
+| `/account/import?household=` | Protected on-device PDF review |
+| `POST /account/snapshot` | Summary or statement snapshot, with a 204 for an unchanged validator |
+| `POST /account/write` | `previewOpening`, `setOpening`, `setExpectation`, `createIncome`, `updateIncome`, `deleteIncome` |
+| `POST /account/matches` | Duplicate check from row keys only, no writes |
+| `POST /account/import/confirm` | One atomic confirmation of reviewed rows |
+
+All four POST routes share [one guard](../src/app/account/request.ts): a
+same-origin JSON body up to 1 MiB, a verified and confirmed session, the
+page's original user ID, current household visibility and a strict field
+list. Responses are `private, no-store` and errors carry only a safe code.
+`proxy.ts` gates `/account` and `/account/import`.
+
+### Permissions
+
+| Action | Owner | Member | Anyone else |
+| --- | --- | --- | --- |
+| Read statement, account total, expectations and forecast | Yes | Yes | Denied |
+| Set the opening balance or a salary expectation | Yes | Denied | Denied |
+| Record income, purchases or imports | As self | As self | Denied |
+| Edit or delete a posted entry | Any | Own | Denied |
+
+New tables enable RLS and revoke default grants. Authenticated users may only
+read through the household visibility policy. Writes go through
+`security definer` wrappers owned by the non-login `spendguard_cash_writer`,
+which inherits caller RLS and has no bypass. Each write locks the household,
+rechecks membership after the wait, replays a successful request with the
+same digest and compares the expected version in the write itself. Request
+receipts and import claims live in the unexposed `private` schema.
+
+### Refresh
+
+The [refresh hook](../src/components/use-account-snapshot.ts) polls every
+two seconds with one request in flight and sends the last `revision` and
+`today` as a validator. The database returns `unchanged` only for the same
+user, household, selection, revision and local date, so a switched session or
+removed member never reuses a view. Saves, focus, reconnect, page restore and
+day changes refresh immediately. On 401 or 403 the hook clears private data
+and drafts.
+
+### PDF review
+
+PDF.js 6.5.438 runs in a same-origin worker loaded on file selection. Limits
+are 10 MiB, 50 pages, 500 rows and 30 seconds, rejected without truncation.
+Encrypted, image-only, malformed and unsupported layouts are refused. Bytes,
+filenames and page text stay on the device. The server receives row keys for
+matching and only the reviewed rows at confirmation. Source claims are scoped
+to the household, so identical rows in two households never block each other.
+
+### Forecast
+
+[`cash_snapshot`](../supabase/migrations/20261229000900_forecast_inputs.sql)
+adds raw inputs to statement views: history start, the three household
+months before the current one, this month's salary and spending through
+today, and both salary expectations with versions. The server applies the
+pure [calculation](../src/lib/cash-flow/forecast.ts) once and sends six
+outputs as exact cent strings. Assumptions:
+
+- The window follows the household's local date only, never the selected
+  statement month, page, filters or budgets.
+- A month counts only if history starts on or before its first day. A
+  partial or missing month withholds the average and every dependent figure.
+  An older month is never substituted. A tracked month without purchases is
+  $0.00.
+- The mean of three totals is rounded once to the nearest cent. Salary still
+  due and spending still to come floor at zero. Extra income is already in
+  cash and never recurs.
+- Unset expectations are `null` with a reason. A saved $0.00 is a value.
+  Expectations never post income, change cash or touch budgets.
+
+### Local commands
+
+| Command | What it checks |
+| --- | --- |
+| `npm test` | PGlite migrations, policies, adapters, forecast arithmetic and upgrade rehearsal |
+| `npm run db:check` | Local services, anonymous denial and missing migrations in the shared volume |
+| `npm run test:forecast` | `setExpectation`, forecast snapshots and two browsers |
+| `npm run test:authorization` | Live Data API isolation for every 001 and 002 read and write |
+| `npm run test:accessibility` | Keyboard walkthrough and axe WCAG 2.2 AA scans at 1280 and 320 pixels |
+| `npm run test:live` | Every live suite against `npm run dev:local` |
+
+All worktrees share one local database volume. Run `npx supabase migration up`
+after switching to a branch with new migrations.
+
+### Release conditions
+
+Migration `20261229000900_forecast_inputs.sql` adds `forecast` to statement
+snapshots, and builds before US3 reject those statements. Deploy it together
+with the application, or make the inputs opt-in, before relying on the
+previous build for rollback. See [release.md](../specs/002-household-cash-flow/release.md)
+for the remaining checks, including the five-volunteer SC-004 observation.
+
 ## Verification
 
 Run the fast migration and policy suite with PGlite for each change. Its auth

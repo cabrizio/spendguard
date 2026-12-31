@@ -358,4 +358,4 @@ names alongside automated WCAG 2.2 AA checks. Use five new volunteers and
 synthetic data for SC-004. At least four must enter salary and explain today's
 cash, budget remaining and projected closing cash unaided within three minutes.
 Record anonymous outcomes separately from [the MVP trial](../001-family-budget/usability.md).
-Missing human results remain pending.
+Missing human results remain pending. Record them in [release.md](release.md#human-evidence-t051).

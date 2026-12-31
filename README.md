@@ -78,7 +78,8 @@ Read the [constitution](.specify/memory/constitution.md), [MVP](specs/001-family
 [architecture](docs/architecture.md), [plan](specs/001-family-budget/plan.md)
 and [task list](specs/001-family-budget/tasks.md). Checked tasks describe what exists.
 
-**Feature 002 is in development.** The [household cash flow specification](specs/002-household-cash-flow/spec.md)
+**Feature 002 is implemented and pending release.** See [release.md](specs/002-household-cash-flow/release.md)
+for the open conditions. The [household cash flow specification](specs/002-household-cash-flow/spec.md)
 covers PDF bank statements and receipts, monthly salary and extra income,
 and a running account balance that updates after each saved expense.
 Next month's forecast uses expected salary and average spending over the
@@ -120,16 +121,31 @@ Run `npm run test:pdf` for the offline [fixture and import checks](specs/002-hou
 With local Supabase and `npm run dev:local` running, use `npm run test:imports`
 for races, HTTP contracts and browser checks. These also run in
 `npm run test:live`. Use the [synthetic PDF guide](specs/002-household-cash-flow/quickstart.md#synthetic-pdf-fixtures)
-for examples. The [forecast calculation](src/lib/cash-flow/forecast.ts) and its
-[tests](tests/forecast.test.mjs) run with `npm test`. The Account page shows a
-[next-month forecast](src/app/account/forecast.tsx) from the last three complete
-months and the owner's expected salary, which creates no income entry. For an
-existing local stack, review the [salary expectation](supabase/migrations/20261229000800_salary_expectations.sql)
+for examples.
+
+### Forecast next month
+
+The **Next month forecast** on **Account** averages spending over the last
+three complete calendar months in the household's time zone. It shows the
+estimated spending, next month's net change, salary still due, spending
+still to come and the estimated opening and closing balances, and calls a
+negative closing balance a shortfall. The owner uses **Set expected salary**
+for this and next month. Members see the same figures. An estimate creates
+no income entry and never changes cash or budgets. A month that starts
+before the household's first entry or opening is incomplete, and the
+forecast says which month is missing instead of showing a misleading zero.
+
+The [calculation](src/lib/cash-flow/forecast.ts) and the PGlite
+[history](tests/forecast-history.test.mjs) and [upgrade](tests/forecast-upgrade.test.mjs)
+tests run with `npm test`. For an existing local stack, review the
+[salary expectation](supabase/migrations/20261229000800_salary_expectations.sql)
 and [forecast input](supabase/migrations/20261229000900_forecast_inputs.sql)
-migrations, then run `npx supabase migration up --local`. Every app sharing the
-local database needs this code, or its statements become unavailable. With
-`npm run dev:local` running, `npm run test:forecast` runs the
+migrations, then run `npx supabase migration up --local`. Every app sharing
+the local database needs this code, or its statements become unavailable.
+With `npm run dev:local` running, `npm run test:forecast` runs the
 [live forecast checks](specs/002-household-cash-flow/quickstart.md#forecast-tests).
+Routes, permissions and release conditions are summarized in the
+[architecture](docs/architecture.md#household-cash-flow-feature-002).
 
 ### Spec Kit
 
