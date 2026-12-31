@@ -1,0 +1,17 @@
+# Run a published SpendGuard release with your own Supabase project.
+# See docs/self-hosting.md. Put settings in app.env (mode 0600), never here.
+# Terminate HTTPS in front of this service and set APP_ORIGIN to that address.
+services:
+  spendguard:
+    image: ghcr.io/cabrizio/spendguard:${TAG:?set TAG to a release such as v0.1.12}
+    env_file: app.env
+    read_only: true
+    tmpfs:
+      - /tmp:rw,size=64m
+    user: "1000:1000"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    init: true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"

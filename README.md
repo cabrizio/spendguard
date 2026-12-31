@@ -30,7 +30,8 @@ npm run dev -- --hostname 127.0.0.1 --port 3000
 ```
 
 Open the root route on port 3000. No secrets, Docker or external fonts are
-needed to run the demo. Run `npm run check` for ESLint, TypeScript, Node tests
+needed to run the demo. To run a published container image with your own
+Supabase project, see [self-hosting](docs/self-hosting.md). Run `npm run check` for ESLint, TypeScript, Node tests
 (including PostgreSQL policies via PGlite) and the production build.
 See the [walkthrough](specs/001-family-budget/quickstart.md) for UI checks.
 

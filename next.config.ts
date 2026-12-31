@@ -7,6 +7,8 @@ for (const problem of checkSettings().problems)
   console.warn("SpendGuard setting " + problem);
 
 const config: NextConfig = {
+  // 004 R2: a self-contained server for the container image.
+  output: "standalone",
   devIndicators: false,
   logging: {
     serverFunctions: false,

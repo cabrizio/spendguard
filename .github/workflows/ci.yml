@@ -1,0 +1,38 @@
+# 004 T016: every pull request runs the full checks, the live suites through
+# the built image on a local Supabase stack, and the image secret scan.
+name: CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: npm run check
+
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Start the local Supabase stack
+        run: npm run db:start
+      - name: Check the local stack
+        run: npm run db:check
+      - name: Build the image and run the live suites through it
+        run: npm run test:image
+      - name: Scan the image for secrets
+        run: npm run image:scan -- spendguard:test

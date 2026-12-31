@@ -54,7 +54,9 @@
     "test:vaults": "python3 -B scripts/run-browser.py tests/auth/vaults.py",
     "test:access": "python3 -B scripts/run-browser.py tests/auth/access.py",
     "test:privacy": "node tests/auth/privacy-audit.mjs",
-    "test:timings": "node tests/auth/release-timings.mjs"
+    "test:timings": "node tests/auth/release-timings.mjs",
+    "image:scan": "bash scripts/scan-image.sh",
+    "test:image": "node scripts/test-image.mjs"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^6.0.0",
