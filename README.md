@@ -14,6 +14,12 @@ show salary, other income, purchases and the running household balance.
 Members can [review PDF statements and receipts](#import-a-bank-statement-or-receipt)
 and confirm selected transactions together.
 
+**Goal vaults and household access (003).** Households can save towards
+goals in [vaults](specs/003-vaults-household-isolation/spec.md), move money in
+and out, pay purchases from a vault and close goals. Owners confirm access
+changes with an emailed code, see access activity and can hand ownership to a
+member. Members can leave. Anyone can sign out of their other devices.
+
 ## Run locally
 
 Use Node 24 and npm. From the repository root run
@@ -37,7 +43,9 @@ five-person usability trial.
 With the local Supabase stack and `npm run dev:local` running, use
 `npm run test:live` to run the API and Chromium suites. They create synthetic
 local users, mail, household data and purchases. For focused checks, run
-`npm run test:authorization` or `npm run test:accessibility`.
+`npm run test:authorization`, `npm run test:isolation` or
+`npm run test:accessibility`. After a live run, `npm run test:privacy` scans
+activity, outbox, denial logs and emails for amounts, links and codes.
 
 `npm run check:release` runs the Spec Kit, build, live and trial checks.
 It exits nonzero until five real observations are recorded and at least

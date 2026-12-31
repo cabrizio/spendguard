@@ -42,7 +42,7 @@ test("populated upgrade orders legacy ties without changing expenses, totals or 
       [a],
     ),
     grants: await rows(
-      "select column_name,privilege_type from information_schema.column_privileges where table_schema='public' and table_name='expenses' and grantee='authenticated' and column_name <> 'save_order' order by 1,2",
+      "select column_name,privilege_type from information_schema.column_privileges where table_schema='public' and table_name='expenses' and grantee='authenticated' and column_name not in ('save_order','goal_vault_id') order by 1,2",
     ),
   });
   await login(db, owner);

@@ -17,6 +17,9 @@ const summary = {
   today,
   revision,
   cashCents: wide,
+  // 003 amendment: vault holdings ride along with every snapshot.
+  savedCents: "0",
+  combinedCents: wide,
   opening: { date: "2024-03-01", cents: "-100", assumed: false, version: 1 },
 };
 const expense = {
@@ -97,8 +100,11 @@ function served(data) {
 }
 const inputs = forecastInputs(today);
 // The loader opts statements, and their validators, in to forecast inputs.
+// Statements opt in to forecast inputs (002) and every view to vault totals (003).
 const sent = (input) =>
-  input.view === "statement" ? { ...input, forecast: true } : input;
+  input.view === "statement"
+    ? { ...input, forecast: true, vaults: true }
+    : { ...input, vaults: true };
 const snapshot = { ...summary, statement, forecast: inputs };
 const proposal = { date: today, cents: "-500" };
 const preview = {
@@ -138,6 +144,7 @@ test("snapshots preserve wide strings, aliases, defaults and unavailable pre-ope
       {
         ...summary,
         cashCents: "0",
+        combinedCents: "0",
         opening: { assumed: true, cents: "0", date: null, version: 0 },
       },
     ],

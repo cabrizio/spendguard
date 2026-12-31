@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
+import { createHash, randomBytes, randomInt } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
+import { localStepUpKey } from "../../scripts/local-step-up.mjs";
 
 const api = "http://127.0.0.1:54321";
 const mailpit = "http://127.0.0.1:54324";
@@ -58,18 +60,23 @@ export function checked({ data, error }) {
 }
 
 export async function signIn(client, email) {
+  const mail = `${mailpit}/api/v1`;
+  const search = async () =>
+    (
+      await (
+        await fetch(`${mail}/search?query=to:${email}`, { redirect: "error" })
+      ).json()
+    ).messages;
+  // A repeat sign-in (another device) must not reuse an earlier, spent link.
+  const seen = new Set((await search()).map((m) => m.ID));
   checked(
     await client.auth.signInWithOtp({
       email,
       options: { emailRedirectTo: callback },
     }),
   );
-  const mail = `${mailpit}/api/v1`;
   for (let i = 0; i < 40; i++) {
-    const inbox = await (
-      await fetch(`${mail}/search?query=to:${email}`, { redirect: "error" })
-    ).json();
-    const message = inbox.messages[0];
+    const message = (await search()).find((m) => !seen.has(m.ID));
     if (!message) {
       await delay(250);
       continue;
@@ -96,4 +103,16 @@ export async function signIn(client, email) {
     return;
   }
   throw new Error("Local sign-in email did not arrive");
+}
+
+// 003: confirm an owner action on this session, as the emailed code would.
+export async function stepUp(client) {
+  const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  const salt = randomBytes(16).toString("hex");
+  const digest = createHash("sha256")
+    .update(localStepUpKey + salt + code)
+    .digest("hex");
+  checked(await client.rpc("request_step_up", { salt, digest }));
+  const verified = checked(await client.rpc("verify_step_up", { code }));
+  if (verified?.status !== "verified") throw new Error("Local step-up failed");
 }

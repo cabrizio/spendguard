@@ -122,6 +122,7 @@ export function ExpenseList({
               </p>
               <p className="text-xs text-muted-foreground">
                 Added by {creator(created_by, ledger)}
+                {expense.goal_vault_id && " · Paid from a goal vault"}
               </p>
             </div>
             <div className="flex max-w-[46%] flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-4">

@@ -8,6 +8,8 @@ import { candidate, confirmation, selection } from "./import-fixtures.mjs";
 // T049. Rehearse the US3 upgrade on a populated embedded database, the
 // import-once rule for forecast history, and a backup restored elsewhere.
 const beforeForecast = "20261229000700_confirm_import.sql";
+// Later features rehearse their own upgrades (003: vault-upgrade.test.mjs).
+const lastForecast = "20261229001000_forecast_opt_in.sql";
 
 function shift(month, offset) {
   const [year, index] = month.split("-").map(Number);
@@ -143,7 +145,7 @@ test("populated upgrade keeps every existing read, total and grant and adds an o
   assert.equal(before.summary.cashCents, "112495");
   await db.exec("reset role");
   const grantsBefore = await grants(sql);
-  await applyRemaining();
+  await applyRemaining(lastForecast);
   const grantsAfter = await grants(sql);
 
   // Existing grants are untouched. New ones cover only the new objects.

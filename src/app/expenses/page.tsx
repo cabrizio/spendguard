@@ -30,7 +30,7 @@ export default async function Expenses({
 }: {
   searchParams: Promise<LedgerParams>;
 }) {
-  const ledger = await loadLedger(await searchParams);
+  const ledger = await loadLedger(await searchParams, "page.expenses");
   if (ledger.status !== "ready")
     return (
       <Notice

@@ -6,7 +6,7 @@ import type { CashRow } from "@/lib/cash-flow/snapshot";
 import type { CashCommand } from "@/lib/supabase/cash-flow";
 import { CashDialog } from "./cash-dialog";
 
-type Income = Exclude<CashRow, { kind: "expense" }>;
+type Income = Extract<CashRow, { kind: "salary" | "extra" }>;
 export type IncomeDraft = { date: string; entry?: Income };
 
 export function IncomeEditor({

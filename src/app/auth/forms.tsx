@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 
 async function updateSession(payload: {
-  action: "send" | "sign-out";
+  action: "send" | "sign-out" | "signOutOthers";
   email?: string;
 }) {
   try {
@@ -102,23 +102,78 @@ export function SignInForm({ retry }: { retry: boolean }) {
 export function SignOut() {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [done, setDone] = useState("");
   return (
-    <div>
-      <Button
-        variant="outline"
-        disabled={busy}
-        onClick={async () => {
-          setBusy(true);
-          if ((await updateSession({ action: "sign-out" })) === 204)
-            window.location.replace("/auth");
-          else {
-            setBusy(false);
-            setFailed(true);
-          }
-        }}
-      >
-        Sign out
-      </Button>
+    // min-w-0 and wrapping labels keep the header within 320 px (FR-019).
+    <div className="min-w-0">
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button
+          variant="outline"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            if ((await updateSession({ action: "sign-out" })) === 204)
+              window.location.replace("/auth");
+            else {
+              setBusy(false);
+              setFailed(true);
+            }
+          }}
+        >
+          Sign out
+        </Button>
+        <Button
+          variant="ghost"
+          className="h-auto min-h-9 text-right whitespace-normal"
+          disabled={busy}
+          onClick={() => setConfirming(true)}
+        >
+          Sign out other devices
+        </Button>
+      </div>
+      {confirming && (
+        <div
+          role="alertdialog"
+          aria-label="Sign out other devices"
+          className="mt-2 rounded-xl border bg-white p-3 text-sm"
+        >
+          <p>
+            End every other session for your account? This device stays signed
+            in.
+          </p>
+          <div className="mt-2 flex gap-2">
+            <Button
+              variant="outline"
+              autoFocus
+              onClick={() => setConfirming(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                const status = await updateSession({ action: "signOutOthers" });
+                setBusy(false);
+                setConfirming(false);
+                setDone(
+                  status === 204
+                    ? "Other devices are signed out."
+                    : "Couldn’t sign out other devices. Try again.",
+                );
+              }}
+            >
+              Sign them out
+            </Button>
+          </div>
+        </div>
+      )}
+      {done && (
+        <p role="status" className="mt-2 text-sm">
+          {done}
+        </p>
+      )}
       {failed && (
         <p role="alert" className="mt-2 text-destructive">
           Sign-out failed. Try again.

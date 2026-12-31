@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID as uuid } from "node:crypto";
 import { test } from "node:test";
-import { seedUser, testDatabase } from "./database.mjs";
+import { seedUser, testDatabase, grantStepUp } from "./database.mjs";
 
 const denied = { code: "42501" };
 const invalid = { code: "23514" };
@@ -13,6 +13,8 @@ async function fixture(t) {
   const member = await seedUser(db);
   const unverified = await seedUser(db, { verified: false });
   const stranger = await seedUser(db);
+  // 003: removing members and revoking invitations need a step-up grant.
+  await grantStepUp(db, owner);
   const home = uuid();
   const other = uuid();
   await rows(

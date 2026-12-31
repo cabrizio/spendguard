@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
-import { testDatabase } from "./database.mjs";
+import { grantStepUp, testDatabase } from "./database.mjs";
 
 test("household invitations", async (t) => {
   const db = await testDatabase(t);
@@ -18,6 +18,8 @@ test("household invitations", async (t) => {
     "insert into households(id,name,owner_id) values ($1,'Maple',$2)",
     [home, owner],
   );
+  // 003: removing members and revoking invitations need a step-up grant.
+  await grantStepUp(db, owner);
   async function login(id) {
     await db.exec("set role authenticated");
     await rows("select set_config('request.jwt.claim.sub',$1,false)", [id]);
@@ -32,7 +34,16 @@ test("household invitations", async (t) => {
     ]);
     return { token, id };
   }
-  const redeem = (token) => rows("select redeem_invitation($1) home", [token]);
+  // 003: redemption returns a status so failures persist for throttling.
+  // Map it back to the original contract these checks were written for.
+  const redeem = async (token) => {
+    const [{ r }] = await rows("select redeem_invitation_v2($1) r", [token]);
+    if (r.status !== "joined")
+      throw Object.assign(new Error("Invitation unavailable"), {
+        code: "PT409",
+      });
+    return [{ home: r.household }];
+  };
   const revoke = (id) => rows("select revoke_invitation($1,$2)", [home, id]);
   const remove = () => rows("select remove_member($1,$2)", [home, guest]);
   const access = () => rows("select * from household_access($1)", [home]);

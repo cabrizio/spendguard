@@ -1,11 +1,12 @@
 import Link from "next/link";
+import { notePageDenial } from "@/lib/security/page-denial";
 import { ArrowLeft, Users, Mail } from "lucide-react";
 import { isUuid } from "@/lib/budget";
 import { requireUser } from "@/lib/supabase/require-user";
 import { SignOut } from "../auth/forms";
-import { Invite, AccessAction } from "./controls";
+import { Invite, AccessAction, Activity, OfferOwnership } from "./controls";
 
-export const metadata = { title: "Manage household access" };
+export const metadata = { title: "Household access" };
 
 function Notice({ retry }: { retry?: string }) {
   return (
@@ -38,13 +39,34 @@ export default async function Invitations({
     .eq("owner_id", user.id)
     .maybeSingle();
   if (error) return <Notice retry={retry} />;
-  if (!home) return <Notice />;
+  if (!home) {
+    notePageDenial(client, "page.invitations");
+    return <Notice />;
+  }
   const { data: access, error: loadError } = await client.rpc(
     "household_access",
     { target: household },
   );
   if (loadError)
     return <Notice retry={loadError.code === "42501" ? undefined : retry} />;
+  // 003 US4: newest 50 access events and any pending ownership offer.
+  const { data: activity } = await client.rpc("household_activity", {
+    target: household,
+  });
+  const log = (activity ?? { events: [], next: null, offer: null }) as {
+    events: {
+      id: number;
+      kind: string;
+      actor: string | null;
+      subject: string | null;
+      at: string;
+    }[];
+    next: number | null;
+    offer: { email: string; expiresAt: string } | null;
+  };
+  const members = access
+    .filter((item) => item.kind === "member")
+    .map((item) => ({ id: item.entry_id, email: item.email }));
   return (
     <main className="mx-auto max-w-3xl px-4 py-6 sm:px-8 sm:py-10">
       <header className="mb-6 flex items-center justify-between gap-2">
@@ -61,9 +83,7 @@ export default async function Invitations({
       <h1 className="wrap-anywhere text-2xl font-bold tracking-tight sm:text-3xl">
         {home.name}
       </h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Manage household access
-      </p>
+      <p className="mt-1 text-sm text-muted-foreground">Household access</p>
       <section className="mt-5 rounded-3xl bg-[#d9efe4] p-5 sm:p-7">
         <h2 className="text-xl font-bold tracking-tight">
           Invite a household member
@@ -137,6 +157,33 @@ export default async function Invitations({
           </section>
         );
       })}
+      <section className="mt-5 rounded-3xl border bg-white p-5 sm:p-7">
+        <h2 className="text-lg font-bold">Transfer ownership</h2>
+        {members.length ? (
+          <OfferOwnership
+            household={household}
+            members={members}
+            pending={log.offer?.email ?? null}
+          />
+        ) : (
+          <p className="mt-2 text-sm text-muted-foreground">
+            Invite a member first. Only a current member can become owner.
+          </p>
+        )}
+      </section>
+      <section
+        aria-label="Access activity"
+        className="mt-5 rounded-3xl border bg-white p-5 sm:p-7"
+      >
+        <h2 className="text-lg font-bold">Access activity</h2>
+        {/* Remount on a new event so a refresh after a change shows it. */}
+        <Activity
+          key={log.events[0]?.id ?? "empty"}
+          household={household}
+          initial={{ events: log.events, next: log.next }}
+          timeZone={home.time_zone}
+        />
+      </section>
     </main>
   );
 }

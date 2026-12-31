@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { isMonth, parseLimit } from "@/lib/budget";
 import { Constants } from "@/lib/supabase/database.types";
+import { recordDenial } from "@/lib/security/guard";
 import { requireUser } from "@/lib/supabase/require-user";
 
 export async function saveLimit(
@@ -29,8 +30,11 @@ export async function saveLimit(
     .eq("id", household)
     .maybeSingle();
   if (readError) return "Couldn’t verify access. Try again.";
-  if (home?.owner_id !== user.id)
+  if (home?.owner_id !== user.id) {
+    // Members see the owner rule. Others see the same text, revealing nothing.
+    await recordDenial(client, "budget.save");
     return "Only the household owner can change limits.";
+  }
 
   const { error } = await client.from("budgets").upsert(
     {

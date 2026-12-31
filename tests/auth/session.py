@@ -59,7 +59,7 @@ def exercise(page, previous=None):
     )
     assert denied.status == 403
     page.reload()
-    page.get_by_role("button", name="Sign out").click()
+    page.get_by_role("button", name="Sign out", exact=True).click()
     expect(page).to_have_url(f"{APP}/auth")
     page.goto(f"{APP}/households")
     expect(page).to_have_url(f"{APP}/auth")
