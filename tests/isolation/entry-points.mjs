@@ -111,6 +111,17 @@ export const routes = {
     kind: null,
     public: "Exchanges a sign-in code. Reads no household data.",
   },
+  // 004 contracts/runtime.md#endpoints
+  "src/app/up/route.ts": {
+    methods: ["GET"],
+    kind: null,
+    public: "Container liveness. Touches no database.",
+  },
+  "src/app/health/route.ts": {
+    methods: ["GET"],
+    kind: null,
+    public: "Calls health_check() anonymously. Reads no household data.",
+  },
 };
 
 export const serverActions = {
@@ -154,6 +165,9 @@ export const functions = {
   },
   "private.session_active()": {
     exempt: "Returns only whether the caller's own session is live",
+  },
+  "public.health_check()": {
+    exempt: "Returns true and reads no tables (004 /health)",
   },
   "public.record_denial(kind text)": {
     exempt: "Records only the caller's own denied request kind",

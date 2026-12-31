@@ -2,7 +2,7 @@ import { execFileSync, spawn } from "node:child_process";
 import assert from "node:assert/strict";
 import { localStepUpKey } from "./local-step-up.mjs";
 
-// Pass just the public client settings to Next. Never persist CLI credentials.
+// Pass just the server-only Supabase settings to Next. Never persist CLI credentials.
 const local = JSON.parse(
   execFileSync("supabase", ["status", "-o", "json"], { encoding: "utf8" }),
 );
@@ -57,8 +57,8 @@ const server = spawn(
     stdio: "inherit",
     env: {
       ...process.env,
-      NEXT_PUBLIC_SUPABASE_URL: local.API_URL,
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: local.PUBLISHABLE_KEY,
+      SUPABASE_URL: local.API_URL,
+      SUPABASE_PUBLISHABLE_KEY: local.PUBLISHABLE_KEY,
       STEP_UP_SECRET: localStepUpKey,
     },
   },

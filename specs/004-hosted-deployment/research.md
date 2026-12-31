@@ -21,6 +21,12 @@ on the server through `server.ts` and `require-user.ts`. Server-only
 variables are read from `process.env` at request time, so one image serves
 any environment and the publishable key never needs to reach the browser.
 
+**Correction found in implementation** The client-side demo dashboard
+(`src/app/page.tsx`) called `isConfigured()` to decide whether to show
+**Sign in**. It now lives in `src/app/demo-dashboard.tsx` and receives that
+flag from a server `page.tsx` that renders per request with `connection()`.
+A static `/` would freeze the flag at build time.
+
 **Alternatives** A runtime `/config.json` route or an injected
 `window.__CONFIG__` script would add a client-side configuration path that
 nothing uses. Replacing placeholder strings in `.next/` at container start

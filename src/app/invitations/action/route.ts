@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { isUuid } from "@/lib/budget";
 import { isConfigured } from "@/lib/supabase/config";
+import { isSameOrigin, secureCookies } from "@/lib/origin";
 import { recordDenial } from "@/lib/security/guard";
 import { routeClient } from "@/lib/supabase/server";
 import { invitationCookie, confirmationId } from "../cookie";
@@ -37,11 +38,7 @@ async function failure(code: string, client?: unknown) {
 }
 
 export async function POST(request: NextRequest) {
-  if (
-    request.headers.get("origin") !==
-    request.nextUrl.protocol + "//" + request.headers.get("host")
-  )
-    return reply(403);
+  if (!isSameOrigin(request)) return reply(403);
   if (!request.headers.get("content-type")?.startsWith("application/json"))
     return reply(415);
   if (!isConfigured()) return reply(503);
@@ -54,7 +51,7 @@ export async function POST(request: NextRequest) {
       return reply(400);
     response.cookies.set(invitationCookie, body.token, {
       httpOnly: true,
-      secure: request.nextUrl.protocol === "https:",
+      secure: secureCookies(request),
       sameSite: "lax",
       path: "/",
       maxAge: 1800,

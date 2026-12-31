@@ -1,0 +1,23 @@
+# 004 T001: keep the build context to what `npm ci` and `npm run build` need.
+# Never send local settings, credentials or test data to the image build.
+.git
+.github
+node_modules
+.next
+out
+coverage
+.env*
+!.env.example
+*.log
+.DS_Store
+tests/
+specs/
+docs/
+deploy/
+supabase/.temp
+.specify/
+.agents/
+.venv/
+venv/
+__pycache__/
+public/pdfjs/

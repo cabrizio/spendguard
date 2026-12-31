@@ -320,9 +320,10 @@ Use only against the local stack.
 
 For a separate Supabase project, enable email confirmations and allow the exact
 app origin plus /auth/callback as a redirect. Keep the default confirmation
-and magic-link templates. Set NEXT_PUBLIC_SUPABASE_URL and
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env.local before building or starting
-the app. These are public client settings. Never use a privileged key.
+and magic-link templates. Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in
+.env.local or the environment before starting the app. They are server-only
+settings read at run time, so one build works with any project. Never use a
+privileged key.
 Exclude callback query strings from access logs.
 
 ## Create and switch households

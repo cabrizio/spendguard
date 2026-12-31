@@ -599,6 +599,7 @@ export type Database = {
         Returns: Json;
       };
       delete_income: { Args: { command: Json; target: string }; Returns: Json };
+      health_check: { Args: Record<PropertyKey, never>; Returns: boolean };
       household_access: {
         Args: { target: string };
         Returns: {

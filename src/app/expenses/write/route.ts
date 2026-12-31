@@ -4,6 +4,7 @@ import { isConfigured } from "@/lib/supabase/config";
 import { Constants } from "@/lib/supabase/database.types";
 import { recordDenial } from "@/lib/security/guard";
 import { routeClient } from "@/lib/supabase/server";
+import { isSameOrigin } from "@/lib/origin";
 
 function respond(status: number) {
   return new NextResponse(null, {
@@ -13,11 +14,7 @@ function respond(status: number) {
 }
 
 export async function POST(request: NextRequest) {
-  if (
-    request.headers.get("origin") !==
-    request.nextUrl.protocol + "//" + request.headers.get("host")
-  )
-    return respond(403);
+  if (!isSameOrigin(request)) return respond(403);
   if (!request.headers.get("content-type")?.startsWith("application/json"))
     return respond(415);
   if (!isConfigured()) return respond(503);

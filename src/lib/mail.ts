@@ -1,4 +1,5 @@
 import "server-only";
+import { appOrigin, isLocalSupabase as local } from "./env.ts";
 
 // Never build email links from a request's Host header or log provider payloads.
 // Every message is plain text from a fixed template. Parameters must never hold
@@ -9,11 +10,9 @@ type Templates = {
   step_up_code: { code: string };
 };
 
-const local = () =>
-  process.env.NEXT_PUBLIC_SUPABASE_URL === "http://127.0.0.1:54321";
-
+// APP_ORIGIN wins when set (004 R11). The local stack defaults to next dev.
 export function mailOrigin() {
-  return local() ? "http://127.0.0.1:3000" : process.env.APP_ORIGIN;
+  return appOrigin() ?? (local() ? "http://127.0.0.1:3000" : undefined);
 }
 
 function render<K extends keyof Templates>(

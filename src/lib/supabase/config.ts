@@ -1,18 +1,18 @@
+import { publishableKey, supabaseUrl } from "../env.ts";
+
+// 004: server-only names, read at request time. The browser never talks to
+// Supabase directly, so nothing here is inlined into a client bundle.
 export function isConfigured() {
   return Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL &&
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.startsWith(
-      "sb_publishable_",
-    ),
+    supabaseUrl() && publishableKey()?.startsWith("sb_publishable_"),
   );
 }
 
 export function supabaseConfig() {
   if (!isConfigured()) {
-    throw new Error("Set the Supabase URL and publishable key in .env.local.");
+    throw new Error(
+      "Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in .env.local.",
+    );
   }
-  return {
-    url: process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    key: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
-  };
+  return { url: supabaseUrl()!, key: publishableKey()! };
 }

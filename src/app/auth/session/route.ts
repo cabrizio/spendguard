@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isConfigured } from "@/lib/supabase/config";
+import { expectedOrigin, isSameOrigin } from "@/lib/origin";
 import { routeClient } from "@/lib/supabase/server";
 
 function failure(status: number) {
@@ -10,13 +11,9 @@ function failure(status: number) {
 }
 
 export async function POST(request: NextRequest) {
-  const origin = request.headers.get("origin");
-  if (
-    origin !==
-    request.nextUrl.protocol + "//" + request.headers.get("host")
-  ) {
-    return failure(403);
-  }
+  // 004 R11: APP_ORIGIN is the only trusted origin and redirect base when set.
+  if (!isSameOrigin(request)) return failure(403);
+  const origin = expectedOrigin(request)!;
   if (!request.headers.get("content-type")?.startsWith("application/json"))
     return failure(415);
   if (!isConfigured()) return failure(503);

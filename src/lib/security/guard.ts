@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server.js";
 import { isUuid } from "../budget.ts";
+import { isSameOrigin } from "../origin.ts";
 import { routeClient } from "../supabase/server.ts";
 import { requestKinds, type RequestKind } from "./request-kinds.ts";
 
@@ -154,12 +155,7 @@ export async function guardHousehold<T>(
     session.headers.set("Allow", "POST");
     return fail(405);
   }
-  const host = request.headers.get("host");
-  if (
-    !host ||
-    request.headers.get("origin") !== request.nextUrl.protocol + "//" + host
-  )
-    return fail(403);
+  if (!isSameOrigin(request)) return fail(403);
   const type = request.headers
     .get("content-type")
     ?.split(";", 1)[0]

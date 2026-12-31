@@ -11,6 +11,8 @@ import { uuid as newId, vaultFixture } from "./vault-fixture.mjs";
 // removal is client access to `redeem_invitation` (v1), which bypasses the
 // invitation throttle; see release.md.
 const last002 = "20261229001000_forecast_opt_in.sql";
+// Stop at 003 so later features can add grants without changing this check.
+const last003 = "20261230000800_access_controls.sql";
 
 function client(db) {
   const sql = async (query, params = []) =>
@@ -135,7 +137,7 @@ test("populated 002 upgrade keeps every 002 read, write and grant", async (t) =>
   });
   await db.exec("reset role");
   const grantsBefore = await grants(sql);
-  await applyRemaining();
+  await applyRemaining(last003);
   const grantsAfter = await grants(sql);
 
   const key = (g) => [g.kind, g.name, g.grantee, g.privilege_type].join(" ");
