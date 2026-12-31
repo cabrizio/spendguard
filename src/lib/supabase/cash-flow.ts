@@ -7,9 +7,11 @@ import {
   preview,
   receipt,
   date,
+  expectationCents,
   incomeKind,
+  month,
   openingCents,
-  parseSnapshot,
+  parseDatabaseSnapshot,
   stamp,
   uuid,
   version,
@@ -20,6 +22,7 @@ import type { Database } from "./database.types.ts";
 
 export {
   cashQuery,
+  type CashForecast,
   type CashQuery,
   type CashRow,
   type CashSnapshot,
@@ -55,6 +58,13 @@ export const cashCommand = z.discriminatedUnion("action", [
     action: z.literal("updateIncome"),
     ...payment,
     expectedVersion: version.min(1),
+  }),
+  z.strictObject({
+    action: z.literal("setExpectation"),
+    requestId: uuid,
+    month,
+    cents: expectationCents,
+    expectedVersion: version,
   }),
   z.strictObject({
     action: z.literal("deleteIncome"),
@@ -99,16 +109,22 @@ export async function loadCashSnapshot({
       (known.view === "statement" &&
         known.month === selection.month &&
         known.page === selection.page));
+  // Statements opt in to forecast inputs so builds before US3 keep the
+  // original shape. A validator must name the same selection to match.
+  const flag = selection.view === "statement" ? { forecast: true } : {};
+  const query = conditional
+    ? { ...selection, ...flag, known: { ...known, ...flag } }
+    : { ...selection, ...flag };
   try {
     const { data, error } = await client.rpc("cash_snapshot", {
       target: household,
-      query: conditional ? parsed.data : selection,
+      query,
     });
     if (error) return failure(error.code);
     if (data === null) return failure("42501");
     if (conditional && unchanged.safeParse(data).success)
       return { unchanged: true };
-    const result = parseSnapshot(data, household, selection);
+    const result = parseDatabaseSnapshot(data, household, selection);
     return result ? { data: result, error: null } : failure("PT503");
   } catch {
     return failure("PT503");
@@ -118,6 +134,7 @@ export async function loadCashSnapshot({
 const operations = {
   previewOpening: "preview_opening",
   setOpening: "set_opening",
+  setExpectation: "set_expectation",
   createIncome: "create_income",
   updateIncome: "update_income",
   deleteIncome: "delete_income",
@@ -148,7 +165,12 @@ export async function runCashCommand({
         : failure("PT503");
     }
     const result = receipt.safeParse(data);
-    const key = request.action === "setOpening" ? household : request.id;
+    const key =
+      request.action === "setOpening"
+        ? household
+        : request.action === "setExpectation"
+          ? request.month
+          : request.id;
     const nextVersion =
       request.action === "deleteIncome"
         ? null

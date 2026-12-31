@@ -78,7 +78,8 @@ Read the [constitution](.specify/memory/constitution.md), [MVP](specs/001-family
 [architecture](docs/architecture.md), [plan](specs/001-family-budget/plan.md)
 and [task list](specs/001-family-budget/tasks.md). Checked tasks describe what exists.
 
-**Feature 002 is in development.** The [household cash flow specification](specs/002-household-cash-flow/spec.md)
+**Feature 002 is implemented and pending release.** See [release.md](specs/002-household-cash-flow/release.md)
+for the open conditions. The [household cash flow specification](specs/002-household-cash-flow/spec.md)
 covers PDF bank statements and receipts, monthly salary and extra income,
 and a running account balance that updates after each saved expense.
 Next month's forecast uses expected salary and average spending over the
@@ -120,7 +121,35 @@ Run `npm run test:pdf` for the offline [fixture and import checks](specs/002-hou
 With local Supabase and `npm run dev:local` running, use `npm run test:imports`
 for races, HTTP contracts and browser checks. These also run in
 `npm run test:live`. Use the [synthetic PDF guide](specs/002-household-cash-flow/quickstart.md#synthetic-pdf-fixtures)
-for examples. Forecasting is still in development.
+for examples.
+
+### Forecast next month
+
+The **Next month forecast** on **Account** averages spending over the last
+three complete calendar months in the household's time zone. It shows the
+estimated spending, next month's net change, salary still due, spending
+still to come and the estimated opening and closing balances, and calls a
+negative closing balance a shortfall. The owner uses **Set expected salary**
+for this and next month. Members see the same figures. An estimate creates
+no income entry and never changes cash or budgets. A month that starts
+before the household's first entry or opening is incomplete, and the
+forecast says which month is missing instead of showing a misleading zero.
+
+The [calculation](src/lib/cash-flow/forecast.ts) and the PGlite
+[history](tests/forecast-history.test.mjs) and [upgrade](tests/forecast-upgrade.test.mjs)
+tests run with `npm test`. For an existing local stack, review the
+[salary expectation](supabase/migrations/20261229000800_salary_expectations.sql),
+[forecast input](supabase/migrations/20261229000900_forecast_inputs.sql) and
+[opt-in](supabase/migrations/20261229001000_forecast_opt_in.sql) migrations,
+then run `npx supabase migration up --local`. Older checkouts sharing the
+local database keep working, because they never request forecast inputs.
+With `npm run dev:local` running, `npm run test:forecast` runs the
+[live forecast checks](specs/002-household-cash-flow/quickstart.md#forecast-tests).
+The [cash flow trial guide](specs/002-household-cash-flow/usability.md) covers the
+SC-004 sessions: `npm run trial:cash` prepares each volunteer's household and
+`npm run trial:cash:score` checks the anonymous results.
+Routes, permissions and release conditions are summarized in the
+[architecture](docs/architecture.md#household-cash-flow-feature-002).
 
 ### Spec Kit
 
@@ -258,8 +287,10 @@ private. In this cloud environment the Auth container's own wget probe
 receives a proxy 403. The cloud command allows that Docker status and
 requires separate gateway, Auth, mail, REST and SQL checks to pass. Only the database, gateway, Auth, REST and test mail services are needed.
 
-Run `npm run db:check` after startup. For an existing local database with pending
-migrations use `npx supabase migration up --local` after reviewing the SQL.
+Run `npm run db:check` after startup. All worktrees share one local database,
+and `npm run db:start` does not apply newer migrations to it, so `db:check`
+fails and lists any migration in this checkout that the database is missing.
+Review the SQL, then run `npx supabase migration up --local`.
 Use `npm run db:stop` to stop services and retain local data.
 
 ## Test email sign-in

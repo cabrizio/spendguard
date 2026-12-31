@@ -238,6 +238,36 @@ export type Database = {
           },
         ];
       };
+      salary_expectations: {
+        Row: {
+          amount_cents: number;
+          household_id: string;
+          month: string;
+          version: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount_cents: number;
+          household_id: string;
+          month: string;
+          version?: number;
+        };
+        Update: {
+          amount_cents?: number;
+          household_id?: string;
+          month?: string;
+          version?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "salary_expectations_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
       household_time_zones: {
@@ -343,6 +373,10 @@ export type Database = {
       revoke_invitation: {
         Args: { invitation_id: string; target: string };
         Returns: undefined;
+      };
+      set_expectation: {
+        Args: { command: Json; target: string };
+        Returns: Json;
       };
       set_opening: { Args: { command: Json; target: string }; Returns: Json };
       update_expense: {
