@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createAccountStore } from "../src/components/use-account-snapshot.ts";
+import { forecastNextMonth } from "../src/lib/cash-flow/forecast.ts";
+import { parseSnapshot } from "../src/lib/cash-flow/snapshot.ts";
 
 const scope = {
   pageUserId: crypto.randomUUID(),
@@ -203,11 +205,44 @@ test("statement requests retain explicit month and page and reject unrelated ser
     closingCents: "200000",
     rows: [],
   };
+  const expectations = {
+    current: { month: "2024-04", cents: null, version: 0 },
+    next: { month: "2024-05", cents: "200000", version: 1 },
+  };
+  const actuals = { salaryCents: "0", expensesCents: "0" };
+  const forecast = {
+    ...forecastNextMonth({
+      today: initial.today,
+      historyStart: statement.start,
+      cashCents: initial.cashCents,
+      monthlyExpensesCents: {},
+      current: { expectedSalaryCents: null, ...actuals },
+      nextExpectedSalaryCents: "200000",
+    }),
+    expectations,
+    actuals,
+  };
   const data = {
     ...initial,
     opening: { ...initial.opening, date: statement.start },
     statement,
+    forecast,
   };
+  // A statement without its forecast, or one for another month, is rejected.
+  const parse = (value) => parseSnapshot(value, scope.household, selection);
+  assert.deepEqual(parse(data), data);
+  assert.equal(parse({ ...data, forecast: undefined }), null);
+  assert.equal(
+    parse({
+      ...data,
+      forecast: {
+        ...forecast,
+        current: { ...forecast.current, month: "2024-03" },
+      },
+    }),
+    null,
+  );
+  assert.equal(parse({ ...initial, forecast }), null);
   view.retry();
   await view.reply(1, data);
   assert.equal(view.getSnapshot().canWrite, true);

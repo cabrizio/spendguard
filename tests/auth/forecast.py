@@ -3,7 +3,7 @@
 Run via scripts/run-browser.py against the local stack with npm run dev:local.
 
 POST /account/write {action: "setExpectation", requestId, month, cents, expectedVersion}
-  Owner only. Returns {key: household, requestId, version}. "0" is a saved estimate.
+  Owner only. Returns {key: month, requestId, version}. "0" is a saved estimate.
 
 POST /account/snapshot statement views add `forecast`, independent of the selected month:
   current, target            {month, start, end}
@@ -83,12 +83,14 @@ class ForecastContract(AccountFixture):
 
     # Fixture writes use the app's own routes so revisions and order apply.
     def purchase(self, page, scope, day, dollars, payee="Market"):
+        entry = uid()
         response = page.request.post(
             f"{APP}/expenses/write", headers={"Origin": APP}, max_redirects=0,
-            data={"household": scope["household"], "action": "create", "id": uid(),
+            data={"household": scope["household"], "action": "create", "id": entry,
                   "category": "Groceries", "date": day, "amount": dollars, "payee": payee},
         )
         self.assertEqual(response.status, 204)
+        return entry
 
     def pay(self, page, scope, day, kind, cents):
         command = {"action": "createIncome", "requestId": uid(), "id": uid(),
@@ -109,7 +111,7 @@ class ForecastContract(AccountFixture):
         page, scope = page or self.owner, scope or self.scope
         if status != 200:
             return self.post(page, "write", scope | command, status)
-        return self.receipt(page, scope | command, self.home, version + 1)
+        return self.receipt(page, scope | command, month, version + 1)
 
     def forecast(self, page=None, scope=None, query=STATEMENT):
         body = self.post(page or self.owner, "snapshot", (scope or self.scope) | query)
@@ -130,8 +132,9 @@ class ForecastContract(AccountFixture):
     def story(self):
         # Story 3 history before a Story 1 month: $500.00 opening on the 1st,
         # Market $25.05, Salary $2,000.00, Extra $150.00 and Bus $40.00 today.
-        for month, dollars in zip(self.months, ("1200.00", "1500.00", "1800.00")):
-            self.purchase(self.member, self.shared, month + "-01", dollars)
+        # Months before the opening show no statement rows, so keep the IDs.
+        self.history = [self.purchase(self.member, self.shared, month + "-01", dollars)
+                        for month, dollars in zip(self.months, ("1200.00", "1500.00", "1800.00"))]
         self.open_account(self.month + "-01", "50000")
         self.purchase(self.owner, self.scope, self.today, "25.05")
         self.pay(self.owner, self.scope, self.today, "salary", "200000")
@@ -153,8 +156,8 @@ class ForecastContract(AccountFixture):
         before = self.snapshot(self.owner, self.scope | self.current)
         command = {"action": "setExpectation", "requestId": uid(), "month": self.next,
                    "cents": "200000", "expectedVersion": 0}
-        self.receipt(self.owner, self.scope | command, self.home, 1)
-        self.receipt(self.owner, self.scope | command, self.home, 1)
+        self.receipt(self.owner, self.scope | command, self.next, 1)
+        self.receipt(self.owner, self.scope | command, self.next, 1)
         self.post(self.owner, "write", self.scope | command | {"cents": "200001"}, 409)
         self.post(self.owner, "write", self.scope | command | {"requestId": uid()}, 409)
         self.expectation(self.next, "0", 1)
@@ -250,12 +253,10 @@ class ForecastContract(AccountFixture):
         self.post(self.owner, "snapshot", query | {"known": previous}, 204)
 
         # The member corrects the latest source month up by $30.00.
-        latest = self.snapshot(self.member, self.shared | STATEMENT | {
-            "month": self.months[2], "page": 1})["statement"]["rows"][0]
         response = self.member.request.post(
             f"{APP}/expenses/write", headers={"Origin": APP}, max_redirects=0,
-            data={"household": self.home, "action": "update", "id": latest["id"],
-                  "version": latest["version"], "date": latest["date"], "amount": "1830.00",
+            data={"household": self.home, "action": "update", "id": self.history[2],
+                  "version": 1, "date": self.months[2] + "-01", "amount": "1830.00",
                   "category": "Groceries", "payee": "Market"})
         self.assertEqual(response.status, 204)
         changed = self.post(self.owner, "snapshot", query | {"known": previous})
@@ -296,8 +297,8 @@ class ForecastContract(AccountFixture):
             for month in self.months:
                 expect(region).to_contain_text(label(month))
             expect(region).to_contain_text(label(self.next))
-            expect(region).to_contain_text(re.compile(r"(?i)incomplete|missing|not enough"))
-            expect(region).to_contain_text(re.compile(r"(?i)expected salary"))
+            expect(region).to_contain_text(re.compile(r"incomplete|missing|not enough", re.IGNORECASE))
+            expect(region).to_contain_text(re.compile(r"expected salary", re.IGNORECASE))
         set_next = f"Set expected salary for {label(self.next)}"
         expect(owner.get_by_role("button", name=set_next)).to_be_visible()
         expect(member.get_by_role("button", name=re.compile("Set expected salary"))).to_have_count(0)
@@ -319,7 +320,7 @@ class ForecastContract(AccountFixture):
             estimate(region, "Spending still to come", "$1,434.95")
             estimate(region, "Estimated opening balance", "$1,150.00")
             estimate(region, "Estimated closing balance", "$1,650.00")
-            expect(region).not_to_contain_text(re.compile(r"(?i)shortfall"))
+            expect(region).not_to_contain_text(re.compile(r"shortfall", re.IGNORECASE))
 
         # The owner lowers next month's salary; the member sees it within five seconds.
         owner.get_by_role("button", name=f"Set expected salary for {label(self.next)}").click()
@@ -331,7 +332,7 @@ class ForecastContract(AccountFixture):
             # Shared changes reach the other session within five seconds.
             estimate(region, "Net change", re.compile(r"^[-−]\$1,300\.00$"), timeout=5000)
             estimate(region, "Estimated closing balance", re.compile(r"^[-−]\$150\.00$"))
-            expect(region).to_contain_text(re.compile(r"(?i)shortfall of \$150\.00"))
+            expect(region).to_contain_text(re.compile(r"shortfall of \$150\.00", re.IGNORECASE))
         # Cash itself never changes with an estimate.
         total = self.member.get_by_role("region", name="Account total", exact=True)
         expect(total.get_by_text("$2,584.95", exact=True)).to_be_visible()

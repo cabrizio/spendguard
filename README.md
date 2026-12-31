@@ -121,10 +121,15 @@ With local Supabase and `npm run dev:local` running, use `npm run test:imports`
 for races, HTTP contracts and browser checks. These also run in
 `npm run test:live`. Use the [synthetic PDF guide](specs/002-household-cash-flow/quickstart.md#synthetic-pdf-fixtures)
 for examples. The [forecast calculation](src/lib/cash-flow/forecast.ts) and its
-[tests](tests/forecast.test.mjs) are in place and run with `npm test`. Salary
-expectations, forecast snapshots and the forecast screen are still in development.
-Their database and live [forecast tests](specs/002-household-cash-flow/quickstart.md#forecast-tests)
-are written ahead of the implementation.
+[tests](tests/forecast.test.mjs) run with `npm test`. The Account page shows a
+[next-month forecast](src/app/account/forecast.tsx) from the last three complete
+months and the owner's expected salary, which creates no income entry. For an
+existing local stack, review the [salary expectation](supabase/migrations/20261229000800_salary_expectations.sql)
+and [forecast input](supabase/migrations/20261229000900_forecast_inputs.sql)
+migrations, then run `npx supabase migration up --local`. Every app sharing the
+local database needs this code, or its statements become unavailable. With
+`npm run dev:local` running, `npm run test:forecast` runs the
+[live forecast checks](specs/002-household-cash-flow/quickstart.md#forecast-tests).
 
 ### Spec Kit
 

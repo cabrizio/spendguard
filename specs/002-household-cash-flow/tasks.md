@@ -107,11 +107,11 @@ an applied migration. Keep the public demo independent of private data.
 
 ### Implementation
 
-- [ ] T042 [US3] Add the expectation table, RLS, versioned owner command, replay and revision updates in `supabase/migrations/20261229000800_salary_expectations.sql`. Apply [data-model.md](data-model.md#stored-records) for `salary_expectations.household_id`, `salary_expectations.month`, `salary_expectations.amount_cents` and `salary_expectations.version`.
-- [ ] T043 [US3] Extend the authorized snapshot in `supabase/migrations/20261229000900_forecast_inputs.sql` with [history coverage](data-model.md#read-models), three complete household months, current actuals and both salary expectations. Keep the forecast independent of selected month and budgets. Apply locally and regenerate `src/lib/supabase/database.types.ts`.
+- [X] T042 [US3] Add the expectation table, RLS, versioned owner command, replay and revision updates in `supabase/migrations/20261229000800_salary_expectations.sql`. Apply [data-model.md](data-model.md#stored-records) for `salary_expectations.household_id`, `salary_expectations.month`, `salary_expectations.amount_cents` and `salary_expectations.version`.
+- [X] T043 [US3] Extend the authorized snapshot in `supabase/migrations/20261229000900_forecast_inputs.sql` with [history coverage](data-model.md#read-models), three complete household months, current actuals and both salary expectations. Keep the forecast independent of selected month and budgets. Apply locally and regenerate `src/lib/supabase/database.types.ts`.
 - [X] T044 [US3] Implement the [six forecast outputs](data-model.md#forecast) as a pure function in `src/lib/cash-flow/forecast.ts` using exact integer arithmetic, one rounding step, distinct missing reasons and zero floors only for remaining salary and spending.
-- [ ] T045 [US3] Integrate projections and expected salary commands in `src/lib/supabase/cash-flow.ts`, `src/app/account/snapshot/route.ts` and `src/app/account/write/route.ts`. Preserve independent known results and serialize cents exactly. Derive dates from the household clock.
-- [ ] T046 [US3] Add the owner editor and member-readable breakdown in `src/app/account/forecast.tsx` and mount it in `src/app/account/page.tsx`. Show estimate labels, source amounts, missing input guidance and shortfall text. Register the live check in `package.json` and run Quickstart C.
+- [X] T045 [US3] Integrate projections and expected salary commands in `src/lib/supabase/cash-flow.ts`, `src/app/account/snapshot/route.ts` and `src/app/account/write/route.ts`. Preserve independent known results and serialize cents exactly. Derive dates from the household clock.
+- [X] T046 [US3] Add the owner editor and member-readable breakdown in `src/app/account/forecast.tsx` and mount it in `src/app/account/page.tsx`. Show estimate labels, source amounts, missing input guidance and shortfall text. Register the live check in `package.json` and run Quickstart C.
 
 **Checkpoint** Recalculate on edits and local month changes. Verify missing history never produces a misleading zero estimate. No PDF import is required.
 

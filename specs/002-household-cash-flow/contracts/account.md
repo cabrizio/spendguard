@@ -90,7 +90,7 @@ take a stable `requestId`. New entries use a stable `id`. All share the
 | --- | --- | --- |
 | `previewOpening` | date, cents | 200 with current and proposed total, version, revision and today. No save. |
 | `setOpening` | reviewed date and cents, expectedVersion, revision, today | Owner confirmation of the reviewed change |
-| `setExpectation` | month, cents, expectedVersion | US3 will let the owner save an expectation, including zero |
+| `setExpectation` | month, cents, expectedVersion | Owner saves a month's expected take-home salary, including zero |
 | `createIncome` | id, date, kind (salary or extra), cents, optional description | Receipt recorded as self |
 | `updateIncome` | same fields plus expectedVersion | Correct an existing payment |
 | `deleteIncome` | id, expectedVersion | Remove after confirmation |
@@ -99,7 +99,8 @@ Map preview to an authorized read and mutations to restricted database
 functions. An owner’s preview returns `currentCents`, `proposedCents`, `version`,
 `revision` and `today`. Send that version as `expectedVersion` on confirmation.
 Successful mutations return 200 with `requestId`, `key` and `version`. The key
-is the household UUID for an opening and the payment UUID for income. Deletion
+is the household UUID for an opening, `YYYY-MM` for an expectation and the
+payment UUID for income. Deletion
 returns a null version. Check replay before testing stale versions. Retry only
 an unchanged command using its original ID. A changed opening preview needs
 fresh confirmation. Existing `/expenses/write` retains its 204 success response.

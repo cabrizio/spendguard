@@ -11,7 +11,7 @@ import { seedUser, testDatabase } from "./database.mjs";
 // public.set_expectation(target, { requestId, month, cents, expectedVersion })
 //   Owner only. month is YYYY-MM, cents a nonnegative integer string, "0" is a
 //   saved estimate. expectedVersion 0 creates, n updates version n. Returns
-//   { requestId, key: target, version }. Replays return the first result.
+//   { requestId, key: month, version }. Replays return the first result.
 //
 // cash_snapshot statement views add the raw forecast inputs for the household
 // month, independent of the selected statement month and page:
@@ -245,7 +245,7 @@ test("salary expectations and forecast history", async (t) => {
       const created = await rpc("set_expectation", command);
       assert.deepEqual(created, {
         requestId: command.requestId,
-        key: home,
+        key: next,
         version: 1,
       });
       const after = await revision();
@@ -266,7 +266,7 @@ test("salary expectations and forecast history", async (t) => {
       const zero = { requestId: uuid(), month: next, cents: "0" };
       assert.deepEqual(
         await rpc("set_expectation", { ...zero, expectedVersion: 1 }),
-        { requestId: zero.requestId, key: home, version: 2 },
+        { requestId: zero.requestId, key: next, version: 2 },
       );
       await assert.rejects(
         rpc("set_expectation", {
