@@ -25,8 +25,10 @@ def key(row):
             "direction": "debit" if row["kind"] == "expense" else "credit", "cents": row["cents"]}
 
 
-def selection(review, rows, count=None):
+def selection(review, rows, count=None, currency="USD"):
+    # Spec 003: the review states the currency it was parsed in.
     return {"requestId": uid(), "revision": review["revision"], "today": review["today"],
+            "currency": currency,
             "candidateCount": len(rows) if count is None else count, "rows": rows}
 
 
@@ -185,6 +187,30 @@ class ImportContract(AccountFixture):
         override = rows[0] | {"id": uid(), "distinct": True}
         self.post(self.owner, CONFIRM, self.scope | selection(review, [override]), 409)
         self.assertTrue(self.snapshot(self.owner, self.scope | APRIL) == after)
+
+    def test_review_in_another_currency_saves_nothing(self):
+        rows = [salary(), expense()]
+        command = selection(self.start, rows, 3, currency="EUR")
+        for page, scope in ((self.owner, self.scope), (self.member, self.shared)):
+            body = self.post(page, CONFIRM, scope | command, 409)
+            self.assertTrue(body == {"error": "conflict", "code": "currency"})
+        self.unchanged()
+        self.review(rows, ["clear", "clear"])
+        for currency in ("GBP", "usd", None):
+            self.post(self.owner, CONFIRM, self.scope | command | {"currency": currency}, 400)
+        missing = dict(command)
+        del missing["currency"]
+        self.post(self.owner, CONFIRM, self.scope | missing, 400)
+        self.unchanged()
+        # The same request in the household's currency saves once and replays.
+        command["currency"] = "USD"
+        self.confirmed(command, member=True)
+        after = self.snapshot(self.owner, self.scope | APRIL)
+        self.confirmed(command, member=True)
+        self.assertTrue(self.snapshot(self.owner, self.scope | APRIL) == after)
+        # A replay in another currency is refused before any claim is read.
+        body = self.post(self.member, CONFIRM, self.shared | command | {"currency": "EUR"}, 409)
+        self.assertTrue(body.get("code") == "currency")
 
     def test_revocation_precedes_matches_and_successful_replay(self):
         row = expense()

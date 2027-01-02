@@ -170,6 +170,7 @@ export type Database = {
       };
       households: {
         Row: {
+          currency: Database["public"]["Enums"]["household_currency"];
           id: string;
           name: string;
           owner_id: string;
@@ -177,12 +178,14 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          currency?: Database["public"]["Enums"]["household_currency"];
           id?: string;
           name: string;
           owner_id?: string;
           time_zone?: string;
         };
         Update: {
+          currency?: Database["public"]["Enums"]["household_currency"];
           id?: string;
           name?: string;
           owner_id?: string;
@@ -413,6 +416,7 @@ export type Database = {
     Enums: {
       budget_category:
         "Housing" | "Groceries" | "Transport" | "Leisure" | "Other";
+      household_currency: "USD" | "EUR";
     };
     CompositeTypes: {
       [_ in never]: never;
@@ -547,6 +551,7 @@ export const Constants = {
         "Leisure",
         "Other",
       ],
+      household_currency: ["USD", "EUR"],
     },
   },
 } as const;

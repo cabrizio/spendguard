@@ -22,7 +22,8 @@ MATCH = "/account/matches"
 CONFIRM = "/account/import/confirm"
 KEYS = {"rowId", "sourceToken", "date", "direction", "cents"}
 SCOPE = {"household", "pageUserId"}
-BATCH = SCOPE | {"requestId", "today", "revision", "candidateCount", "rows"}
+# Spec 003 adds the review currency, which the route checks and strips.
+BATCH = SCOPE | {"requestId", "today", "revision", "currency", "candidateCount", "rows"}
 FIELDS = {"id", "sourceToken", "date", "cents", "kind", "distinct"}
 RAW = ("%PDF-", "JVBERi0", "Synthetic bank statement", "Synthetic receipt", "Total paid",
        "Produce", "Subtotal", "Opening balance", "statement.pdf", "receipt.pdf")
@@ -352,7 +353,7 @@ class PdfReview(AccountFixture):
         before = self.snapshot_now()
         self.open()
         for name in ("locked", "encrypted-empty-password", "image-only", "malformed",
-                     "oversized", "pages-51", "rows-501", "foreign-statement", "missing-column"):
+                     "oversized", "pages-51", "rows-501", "eur-in-usd-statement", "missing-column"):
             with self.subTest(fixture=name):
                 encrypted = name in ("locked", "encrypted-empty-password")
                 self.page.get_by_label("Document type", exact=True).select_option(
@@ -362,6 +363,10 @@ class PdfReview(AccountFixture):
                 expect(alert).to_be_visible()
                 if encrypted:
                     expect(alert).to_contain_text("Encrypted")
+                if name == "eur-in-usd-statement":
+                    # Spec 003: the message names both currencies.
+                    expect(alert).to_contain_text("This document is in EUR.")
+                    expect(alert).to_contain_text("uses USD.")
                 expect(self.rows).to_have_count(0)
                 expect(self.file).to_have_value("")
                 expect(self.file).to_be_enabled()

@@ -96,9 +96,9 @@ export async function accountRequest<T>(
     session.headers.set("Cache-Control", "private, no-store");
     return session.headers;
   }
-  function fail(status: keyof typeof errors) {
+  function fail(status: keyof typeof errors, code?: string) {
     return NextResponse.json(
-      { error: errors[status] },
+      code ? { error: errors[status], code } : { error: errors[status] },
       { status, headers: headers() },
     );
   }
@@ -157,6 +157,8 @@ export async function accountRequest<T>(
     const result = await handle({ client, userId: user.id, household, input });
     if ("unchanged" in result)
       return new NextResponse(null, { status: 204, headers: headers() });
+    // Spec 003: the import review no longer matches the household currency.
+    if (result.error?.code === "currency") return fail(409, "currency");
     if (result.error) return fail(databaseStatus(result.error.code));
     return NextResponse.json(result.data, { headers: headers() });
   } catch {

@@ -1,5 +1,7 @@
-import { limits, parseExpense, type Category } from "@/lib/budget";
+import { useMoney } from "@/components/household-currency";
+import { limits, type Category } from "@/lib/budget";
 import { isPostedDate } from "@/lib/cash-flow/input";
+import { moneyInputValue, parseMoneyInput, type Currency } from "@/lib/money";
 import type {
   ImportCommand,
   MatchQuery,
@@ -14,29 +16,32 @@ export type Draft = Parsed & {
   classification: "" | Category | "salary" | "extra";
   include: boolean;
   distinct: boolean;
+  // Spec 003: a row that mentions another currency needs an explicit
+  // confirmation that the amount shown is in the household currency.
+  currencyConfirmed: boolean;
 };
 export type Status = MatchResponse["results"][number]["status"];
 
-export function draft(row: Parsed): Draft {
+export function draft(row: Parsed, currency: Currency): Draft {
   const cents = Number(row.cents);
   return {
     ...row,
     chooseDirection: !row.direction,
-    amount: cents
-      ? Math.floor(cents / 100) + "." + String(cents % 100).padStart(2, "0")
-      : "",
+    amount: cents ? moneyInputValue(cents, currency) : "",
     classification: "",
     include: false,
     distinct: false,
+    currencyConfirmed: false,
   };
 }
 
 export function candidate(
   row: Draft,
   today: string,
+  currency: Currency,
 ): MatchQuery["candidates"][number] | null {
   const { id, sourceToken, date, direction } = row;
-  const amount = parseExpense(row.amount);
+  const amount = parseMoneyInput(row.amount, currency).cents;
   if (!amount || !direction || !isPostedDate(date, today) || row.unsupported)
     return null;
   return { rowId: id, sourceToken, date, direction, cents: String(amount) };
@@ -46,8 +51,9 @@ export function selection(
   row: Draft,
   status: Status | undefined,
   today: string,
+  currency: Currency,
 ): ImportCommand["rows"][number] | null {
-  const key = candidate(row, today);
+  const key = candidate(row, today, currency);
   const description = row.description.trim();
   if (
     !key ||
@@ -55,7 +61,8 @@ export function selection(
     status === "imported" ||
     (status === "possible" && !row.distinct) ||
     [...description].length > 80 ||
-    !row.classification
+    !row.classification ||
+    (row.foreign && !row.currencyConfirmed)
   )
     return null;
   const common = {
@@ -84,14 +91,16 @@ type Props = {
 };
 
 export function Entry({ row, status, today, openingDate, update }: Props) {
+  const money = useMoney();
   const credit = row.direction === "credit";
   const imported = status === "imported";
   const invalidDate = !isPostedDate(row.date, today);
-  const invalidAmount = !parseExpense(row.amount);
+  const typed = money.parse(row.amount);
+  const invalidAmount = !!typed.error;
   const invalidName =
     (!credit && !row.description.trim()) ||
     [...row.description.trim()].length > 80;
-  const eligible = !!selection(row, status, today);
+  const eligible = !!selection(row, status, today, money.currency);
   const checkbox = "m-0 size-5 accent-primary";
   return (
     <li className="rounded-2xl border bg-white p-4 sm:p-5">
@@ -114,6 +123,12 @@ export function Entry({ row, status, today, openingDate, update }: Props) {
           )
         )}
       </div>
+      {row.foreign && !row.unsupported && !imported && (
+        <p className="mt-2 rounded-lg bg-amber-100 px-2 py-1 text-sm text-amber-950">
+          Foreign currency transaction. Confirm the amount is in {money.label}{" "}
+          before including it.
+        </p>
+      )}
       <fieldset
         disabled={imported || row.unsupported}
         className="mt-4 grid min-w-0 gap-3 text-sm font-medium disabled:opacity-70 sm:grid-cols-2"
@@ -129,7 +144,7 @@ export function Entry({ row, status, today, openingDate, update }: Props) {
           />
         </label>
         <label>
-          Amount (USD)
+          Amount ({money.label})
           <input
             inputMode="decimal"
             aria-invalid={invalidAmount}
@@ -194,9 +209,12 @@ export function Entry({ row, status, today, openingDate, update }: Props) {
       {!row.unsupported && !imported && (
         <div className="mt-2 text-sm text-destructive">
           {invalidDate && <p>Enter a valid date through today.</p>}
-          {invalidAmount && (
-            <p>Enter a valid amount with up to two decimal places.</p>
-          )}
+          {invalidAmount &&
+            (money.currency === "USD" || !typed.error ? (
+              <p>Enter a valid amount with up to two decimal places.</p>
+            ) : (
+              <p>{money.hint(typed.error)}</p>
+            ))}
           {invalidName && <p>Check the name. Use up to 80 characters.</p>}
           {openingDate && row.date && row.date < openingDate && (
             <p className="text-muted-foreground">
@@ -217,6 +235,19 @@ export function Entry({ row, status, today, openingDate, update }: Props) {
               }
             />
             Record as distinct
+          </label>
+        )}
+        {row.foreign && (
+          <label className="flex min-h-11 items-center gap-2">
+            <input
+              className={checkbox}
+              type="checkbox"
+              checked={row.currencyConfirmed}
+              onChange={(e) =>
+                update({ currencyConfirmed: e.target.checked, include: false })
+              }
+            />
+            Amount is in {money.label}
           </label>
         )}
         <label className="ml-auto flex min-h-11 items-center gap-2">

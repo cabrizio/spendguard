@@ -50,9 +50,12 @@ Error hints, shown with the existing invalid-field pattern:
 | Error | EUR text | USD text |
 | --- | --- | --- |
 | `decimal-separator` | Use a comma for cents, e.g. 25,05. | n/a |
-| `format` | Enter an amount like 1.234,56. | Enter an amount like 1,234.56. |
-| `precision` | Use at most two decimal places. | Use at most two decimal places. |
-| `range` | Enter at most 9.999.999,99 €. | Enter at most $9,999,999.99. |
+| `format` | Enter an amount like 1.234,56. | The field's existing spec 001/002 message |
+| `precision` | Use at most two decimal places. | The field's existing spec 001/002 message |
+| `range` | Enter 0,01 € to 9.999.999,99 € (0 € for limits; -9.999.999,99 € for an opening balance). | The field's existing spec 001/002 message |
+
+`moneyHint(error, currency, rules)` returns these texts. USD keeps one
+message per field, exactly as today, because USD input rules do not change.
 
 Replace every `money(` call and every "(USD)" label in `src/app` and
 `src/components` except the demo. `spendingStatus` takes the currency and uses

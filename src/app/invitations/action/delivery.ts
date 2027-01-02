@@ -1,4 +1,12 @@
 import "server-only";
+import type { Currency } from "@/lib/money";
+
+// Spec 003: invitees learn the currency before joining. The household name is
+// still never sent.
+const currencyNames: Record<Currency, string> = {
+  USD: "US dollars (USD)",
+  EUR: "euros (EUR)",
+};
 
 // Never build email links from a request's Host header or log provider payloads.
 export function invitationMailer() {
@@ -14,10 +22,10 @@ export function invitationMailer() {
   )
     return null;
 
-  return async (recipient: string, token: string) => {
+  return async (recipient: string, token: string, currency: Currency) => {
     const subject = "Your SpendGuard household invitation";
     const text = [
-      "You’ve been invited to join a shared household budget on SpendGuard.",
+      `You’ve been invited to join a shared household budget in ${currencyNames[currency]} on SpendGuard.`,
       "Open this link within 48 hours and sign in with this email address.",
       origin + "/invitations/join#" + token,
       "If you weren’t expecting an invitation, you can ignore this message.",

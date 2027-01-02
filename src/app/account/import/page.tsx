@@ -4,6 +4,7 @@ import { AccountTotal } from "@/components/account-total";
 import { isUuid } from "@/lib/budget";
 import { requireUser } from "@/lib/supabase/require-user";
 import { loadCashSnapshot } from "@/lib/supabase/cash-flow";
+import { readCurrency } from "@/lib/supabase/household-currency";
 import { SignOut } from "../../auth/forms";
 import { Review } from "./review";
 
@@ -18,7 +19,7 @@ export default async function ImportPage({
     ? (
         await client
           .from("households")
-          .select("id,name")
+          .select("id,name,currency")
           .eq("id", household)
           .maybeSingle()
       ).data
@@ -33,7 +34,8 @@ export default async function ImportPage({
       </p>
     </main>
   );
-  if (!home) return unavailable;
+  const currency = readCurrency(home?.currency);
+  if (!home || !currency) return unavailable;
   const scope = {
     household: home.id,
     pageUserId: user.id,
@@ -63,9 +65,10 @@ export default async function ImportPage({
       <AccountTotal
         scope={scope}
         householdName={home.name}
+        currency={currency}
         initial={result.data}
       >
-        <Review />
+        <Review householdName={home.name} />
       </AccountTotal>
     </main>
   );

@@ -97,27 +97,48 @@ test("signed monthly balances preserve exact cents", () => {
 });
 
 test("spending feedback keeps exact overruns and bounds only the meter", () => {
-  assert.deepEqual(spendingStatus(60000n, 61000n), {
+  assert.deepEqual(spendingStatus(60000n, 61000n, "USD"), {
     label: "$10 over",
     over: true,
     percent: 100,
   });
-  assert.equal(spendingStatus(70000n, 61000n).label, "$90 left");
-  assert.equal(spendingStatus(70000n, 71000n).label, "$10 over");
-  assert.equal(spendingStatus(70000n, 70000n).label, "At limit");
-  assert.equal(spendingStatus(100n, 29n).percent, 29);
-  assert.deepEqual(spendingStatus(0n, 0n), {
+  assert.equal(spendingStatus(70000n, 61000n, "USD").label, "$90 left");
+  assert.equal(spendingStatus(70000n, 71000n, "USD").label, "$10 over");
+  assert.equal(spendingStatus(70000n, 70000n, "USD").label, "At limit");
+  assert.equal(spendingStatus(100n, 29n, "USD").percent, 29);
+  assert.deepEqual(spendingStatus(0n, 0n, "USD"), {
     label: "At limit",
     over: false,
     percent: 0,
   });
-  assert.deepEqual(spendingStatus(0n, 1n), {
+  assert.deepEqual(spendingStatus(0n, 1n, "USD"), {
     label: "$0.01 over",
     over: true,
     percent: 100,
   });
   assert.equal(
-    spendingStatus(0n, 9007199254740993n).label,
+    spendingStatus(0n, 9007199254740993n, "USD").label,
     "$90,071,992,547,409.93 over",
   );
+});
+
+test("EUR spending feedback drops zero cents like USD and keeps the euro sign attached", () => {
+  const nbsp = "\u00a0";
+  assert.equal(
+    spendingStatus(70000n, 0n, "EUR").label,
+    "700" + nbsp + "€ left",
+  );
+  assert.equal(
+    spendingStatus(70000n, 6505n, "EUR").label,
+    "634,95" + nbsp + "€ left",
+  );
+  assert.equal(
+    spendingStatus(70000n, 71000n, "EUR").label,
+    "10" + nbsp + "€ over",
+  );
+  assert.equal(
+    spendingStatus(100000000n, 0n, "EUR").label,
+    "1.000.000" + nbsp + "€ left",
+  );
+  assert.equal(spendingStatus(70000n, 70000n, "EUR").label, "At limit");
 });

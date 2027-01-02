@@ -8,11 +8,12 @@ import Link from "next/link";
 import { ArrowDownLeft, ArrowUpRight, Plus, ReceiptText } from "lucide-react";
 import { MonthNav } from "@/components/month-nav";
 import { useAccountSnapshot } from "@/components/use-account-snapshot";
-import { money } from "@/lib/budget";
+import { useMoney } from "@/components/household-currency";
 import type { CashStatement } from "@/lib/cash-flow/snapshot";
 import { ExpenseEditor } from "../expenses/expense-editor";
 
 function Totals({ period }: { period: CashStatement }) {
+  const money = useMoney();
   if (period.beforeOpening) return null;
   return (
     <dl className="mt-5 grid grid-cols-2 gap-4 border-t pt-5 sm:grid-cols-3">
@@ -27,7 +28,7 @@ function Totals({ period }: { period: CashStatement }) {
         <div key={label} className="min-w-0">
           <dt className="text-sm text-muted-foreground">{label}</dt>
           <dd className="wrap-anywhere text-lg font-bold tracking-tight sm:text-xl">
-            {money(amount)}
+            {money.format(amount)}
           </dd>
         </div>
       ))}
@@ -39,6 +40,7 @@ export function Statement({ owner }: { owner: boolean }) {
   // Keep the original entry and version even if another member moves or deletes the row.
   const [draft, setDraft] = useState<IncomeDraft | null>(null);
   const { snapshot, scope } = useAccountSnapshot();
+  const money = useMoney();
   const period = snapshot?.statement;
   if (!period || !snapshot) return null;
   const { today, opening } = snapshot;
@@ -84,7 +86,7 @@ export function Statement({ owner }: { owner: boolean }) {
               <span className="whitespace-nowrap">
                 {period.start} to {period.end}
               </span>{" "}
-              · USD
+              · {money.label}
             </>
           )}
         </p>
@@ -92,9 +94,9 @@ export function Statement({ owner }: { owner: boolean }) {
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-sm">
           <p className="text-muted-foreground">
             {opening.assumed
-              ? "Assumed starting balance of $0.00"
+              ? "Assumed starting balance of " + money.format(0)
               : "Starting balance of " +
-                money(opening.cents) +
+                money.format(opening.cents) +
                 " on " +
                 opening.date}
           </p>
@@ -172,13 +174,13 @@ export function Statement({ owner }: { owner: boolean }) {
                         }
                       >
                         {debit ? "" : "+"}
-                        {money(row.changeCents)}
+                        {money.format(row.changeCents)}
                       </dd>
                     </div>
                     <div>
                       <dt className="text-xs text-muted-foreground">Balance</dt>
                       <dd className="font-semibold">
-                        {money(row.runningCents)}
+                        {money.format(row.runningCents)}
                       </dd>
                     </div>
                   </dl>

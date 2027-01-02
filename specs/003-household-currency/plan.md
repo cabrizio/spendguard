@@ -56,7 +56,7 @@ No exceptions requested.
 
 ```text
 supabase/migrations/
-  20261231000100_household_currency.sql   enum, column, immutability trigger
+  20270102000100_household_currency.sql   enum, column, immutability trigger
 src/
   lib/
     money.ts                    new: format, parse, prefill, labels

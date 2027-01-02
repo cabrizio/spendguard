@@ -9,8 +9,9 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Wallet } from "lucide-react";
-import { money } from "@/lib/budget";
 import type { CashSnapshot } from "@/lib/cash-flow/snapshot";
+import { formatMoney, type Currency } from "@/lib/money";
+import { HouseholdCurrency } from "./household-currency";
 import { Button } from "./ui/button";
 import {
   AccountContext,
@@ -21,6 +22,7 @@ import {
 type Props = {
   scope: AccountScope;
   householdName: string;
+  currency: Currency;
   initial: CashSnapshot | null;
   heading?: ReactNode;
   children?: ReactNode;
@@ -37,12 +39,18 @@ export function AccountTotal(props: Props) {
     scope.view === "statement" && scope.month,
     scope.view === "statement" && scope.page,
   ].join(":");
-  return <AccountView key={key} {...props} />;
+  // The account editors inside read the household currency from here.
+  return (
+    <HouseholdCurrency currency={props.currency}>
+      <AccountView key={key} {...props} />
+    </HouseholdCurrency>
+  );
 }
 
 function AccountView({
   scope,
   householdName,
+  currency,
   initial,
   heading,
   children,
@@ -118,11 +126,11 @@ function AccountView({
               aria-atomic="true"
               className="mt-2 wrap-anywhere text-3xl font-semibold tracking-tight sm:text-4xl"
             >
-              {money(snapshot.cashCents)}
+              {formatMoney(snapshot.cashCents, currency)}
             </p>
             <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <p className="min-w-0 wrap-anywhere text-sm text-[#d9efe4]">
-                {householdName} · As of{" "}
+                {householdName} · {currency} · As of{" "}
                 <time dateTime={snapshot.today}>
                   {new Date(snapshot.today + "T00:00:00Z").toLocaleDateString(
                     "en-US",

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { createHash } from "node:crypto";
 import { ReceiptText } from "lucide-react";
 import { CategoryBadge } from "@/components/category-badge";
-import { money } from "@/lib/budget";
+import { formatMoney } from "@/lib/money";
 import type { Ledger } from "@/lib/supabase/ledger";
 import { ExpenseEditor } from "./expense-editor";
 
@@ -75,7 +75,10 @@ export function ExpenseList({
       {selected && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-secondary px-3 py-2 text-sm">
           <span className="wrap-anywhere">
-            {category} spent · <strong>{money(selected.spent_cents)}</strong>
+            {category} spent ·{" "}
+            <strong>
+              {formatMoney(selected.spent_cents, ledger.currency)}
+            </strong>
           </span>
           <Link
             prefetch={false}
@@ -126,7 +129,7 @@ export function ExpenseList({
             </div>
             <div className="flex max-w-[46%] flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-4">
               <span className="wrap-anywhere font-semibold">
-                {money(expense.amount_cents)}
+                {formatMoney(expense.amount_cents, ledger.currency)}
               </span>
               {editable && (owner || created_by === userId) && (
                 <ExpenseEditor {...editor} expense={expense} />

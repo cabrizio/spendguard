@@ -4,7 +4,7 @@
 
 ## Schema change
 
-Migration `supabase/migrations/20261231000100_household_currency.sql`.
+Migration `supabase/migrations/20270102000100_household_currency.sql`.
 
 | Object | Definition | Notes |
 | --- | --- | --- |
@@ -53,7 +53,7 @@ Adds one field to the rows returned by `parsePdfLayout`:
 
 | Currency | Display | Typed input accepted | Rejected input (with hint) |
 | --- | --- | --- | --- |
-| USD | `$1,234.56`, `-$1,300.00`, `+$500.00`, `$700 left` | `1234.56`, `1,234.56`, `25` | unchanged from specs 001 and 002 |
+| USD | `$1,234.56`, `-$1,300.00`, `+$500.00`, `$700 left` | `1234.56`, `25` (digits and a decimal point only, as in specs 001 and 002) | `1,234.56` and everything else specs 001 and 002 reject, with their existing messages |
 | EUR | `1.234,56 €`, `-1.300,00 €`, `+500,00 €`, `700 € left` | `1234,56`, `1.234,56`, `25,05`, `25` | `25.05`, `1 234,56`, `1.23,45`, more than two decimals |
 
 - The space before `€` is U+00A0 so amounts do not wrap.

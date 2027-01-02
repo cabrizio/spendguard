@@ -1,3 +1,5 @@
+import { formatMoney, type Currency } from "./money.ts";
+
 export const limits = {
   Housing: 180000,
   Groceries: 85000,
@@ -61,17 +63,10 @@ export function isPurchaseDate(value: unknown): value is string {
   );
 }
 
-// Aggregate cents can exceed Number.MAX_SAFE_INTEGER.
+// USD only, for the static demo. Household pages use formatMoney with the
+// household's currency (spec 003).
 export function money(cents: string | number | bigint) {
-  const value = BigInt(cents);
-  const magnitude = value < 0n ? -value : value;
-  const dollars = (magnitude / 100n).toLocaleString("en-US");
-  return (
-    (value < 0n ? "-$" : "$") +
-    dollars +
-    "." +
-    String(magnitude % 100n).padStart(2, "0")
-  );
+  return formatMoney(cents, "USD");
 }
 
 export function isUuid(value: unknown): value is string {
@@ -81,10 +76,16 @@ export function isUuid(value: unknown): value is string {
   );
 }
 
-export function spendingStatus(planned: bigint, spent: bigint) {
+export function spendingStatus(
+  planned: bigint,
+  spent: bigint,
+  currency: Currency,
+) {
   const remaining = planned - spent;
   const over = remaining < 0n;
-  const amount = money(over ? -remaining : remaining).replace(/\.00$/, "");
+  const amount = formatMoney(over ? -remaining : remaining, currency, {
+    wholeUnits: "drop-zero",
+  });
   // Only the visual meter is capped. A zero limit has no usable denominator.
   const percent =
     spent === 0n

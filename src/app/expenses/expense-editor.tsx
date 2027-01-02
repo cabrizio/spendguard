@@ -13,7 +13,9 @@ import {
 } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { isPurchaseDate, money, parseExpense } from "@/lib/budget";
+import { useMoney } from "@/components/household-currency";
+import { isPurchaseDate } from "@/lib/budget";
+import { canonicalAmount } from "@/lib/money";
 import { Constants, type Database } from "@/lib/supabase/database.types";
 
 type Purchase = Pick<
@@ -85,6 +87,7 @@ function ExpenseDialog({
     denyAccess,
     retry: refresh,
   } = useAccountSnapshot();
+  const money = useMoney();
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
   const cancel = useRef<HTMLButtonElement>(null);
@@ -110,7 +113,7 @@ function ExpenseDialog({
     if (pending || conflict || !canWrite) return;
     const data = retry ?? new FormData(event.currentTarget);
     const payee = String(data.get("payee") ?? "").trim();
-    const amount = String(data.get("amount") ?? "").trim();
+    const typed = money.parse(String(data.get("amount") ?? ""));
     const date = String(data.get("date") ?? "");
     const category = data.get("category");
     function rejectField(name: string, message: string) {
@@ -122,11 +125,7 @@ function ExpenseDialog({
     if (!deleting) {
       if (!payee || [...payee].length > 80)
         return rejectField("payee", "Enter a payee of 1 to 80 characters.");
-      if (!parseExpense(amount))
-        return rejectField(
-          "amount",
-          "Enter $0.01 to $9,999,999.99 with at most two decimal places.",
-        );
+      if (typed.error) return rejectField("amount", money.hint(typed.error));
       if (!isPurchaseDate(date) || date > today)
         return rejectField(
           "date",
@@ -149,7 +148,8 @@ function ExpenseDialog({
           action: expense ? "update" : "create",
           payee,
           category,
-          amount,
+          // The route keeps validating the canonical "1234.56" form.
+          amount: canonicalAmount(typed.cents ?? 0),
           date,
         };
     const response = await fetch("/expenses/write", {
@@ -232,8 +232,8 @@ function ExpenseDialog({
         {deleting && expense ? (
           <p role="alert" className="wrap-anywhere">
             Remove <strong>{expense.payee}</strong> for{" "}
-            {money(expense.amount_cents)} on {expense.spent_on}? This can’t be
-            undone.
+            {money.format(expense.amount_cents)} on {expense.spent_on}? This
+            can’t be undone.
           </p>
         ) : (
           <fieldset
@@ -257,7 +257,7 @@ function ExpenseDialog({
               />
             </label>
             <label>
-              Amount (USD)
+              Amount ({money.label})
               <input
                 name="amount"
                 aria-invalid={invalid === "amount"}
@@ -265,9 +265,9 @@ function ExpenseDialog({
                 required
                 inputMode="decimal"
                 autoComplete="off"
-                placeholder="0.00"
+                placeholder={money.inputValue(0)}
                 defaultValue={
-                  expense ? (expense.amount_cents / 100).toFixed(2) : ""
+                  expense ? money.inputValue(expense.amount_cents) : ""
                 }
               />
             </label>

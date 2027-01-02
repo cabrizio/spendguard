@@ -3,7 +3,8 @@ import { ExpenseDialogs } from "./expense-editor";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { MonthNav } from "@/components/month-nav";
-import { money, spendingStatus } from "@/lib/budget";
+import { spendingStatus } from "@/lib/budget";
+import { formatMoney } from "@/lib/money";
 import { loadLedger, type LedgerParams } from "@/lib/supabase/ledger";
 import { SignOut } from "../auth/forms";
 import { ExpenseList } from "./expense-list";
@@ -39,7 +40,9 @@ export default async function Expenses({
         }
       />
     );
-  const { home, month, owner, planned, spent, filter, monthQuery } = ledger;
+  const { home, month, owner, planned, spent, filter, monthQuery, currency } =
+    ledger;
+  const money = (cents: bigint) => formatMoney(cents, currency);
   const remaining = planned - spent;
   const href = "/expenses?household=" + home.id + filter;
   return (
@@ -63,7 +66,7 @@ export default async function Expenses({
               {home.name}
             </h1>
             <p className="mt-1 wrap-anywhere text-sm text-muted-foreground">
-              {owner ? "Owner" : "Member"} · {home.time_zone}
+              {owner ? "Owner" : "Member"} · {home.time_zone} · {currency}
             </p>
           </div>
         }
@@ -86,7 +89,7 @@ export default async function Expenses({
               </dd>
               {remaining < 0n && (
                 <dd className="mt-1 wrap-anywhere text-sm font-semibold text-destructive">
-                  {spendingStatus(planned, spent).label}
+                  {spendingStatus(planned, spent, currency).label}
                 </dd>
               )}
             </div>

@@ -18,8 +18,8 @@ Before touching Next.js code, read the relevant guide in
 
 **Goal** Let the existing test harness produce EUR households and EUR PDFs.
 
-- [ ] T001 [P] Add WinAnsi text encoding to `tests/fixtures/cash-flow/generate.mjs` so fixtures can draw `€` (byte `\200`) and U+00A0 (byte `\240`) with the standard font, keeping the ASCII-only guard for every other character ([research 7](research.md#7-generate-eur-fixtures-within-the-existing-pdf-writer)). Assert in `tests/pdf-review.test.mjs` that every existing USD fixture's bytes are unchanged.
-- [ ] T002 [P] Add an optional `currency` argument (default `USD`) to the household helpers in `tests/database.mjs` and `tests/auth/cash-fixtures.mjs`, and add a EUR household, Olive, to the synthetic two-household setup. Existing callers must keep working unchanged.
+- [X] T001 [P] Add WinAnsi text encoding to `tests/fixtures/cash-flow/generate.mjs` so fixtures can draw `€` (byte `\200`) and U+00A0 (byte `\240`) with the standard font, keeping the ASCII-only guard for every other character ([research 7](research.md#7-generate-eur-fixtures-within-the-existing-pdf-writer)). Assert in `tests/pdf-review.test.mjs` that every existing USD fixture's bytes are unchanged.
+- [X] T002 [P] Add an optional `currency` argument (default `USD`) to the household helpers in `tests/database.mjs` and `tests/auth/cash-fixtures.mjs`, and add a EUR household, Olive, to the synthetic two-household setup. Existing callers must keep working unchanged.
 
 **Checkpoint** `npm test` and `npm run test:cash-fixtures` pass with no behavior change.
 
@@ -31,19 +31,19 @@ Before touching Next.js code, read the relevant guide in
 
 ### Tests first
 
-- [ ] T003 [P] Write failing migration tests in `tests/currency.test.mjs`. Cover both a fresh database and a populated one (using the cutoff loader from 002 T001). Existing households must read as USD, with household, category, cash and statement totals identical before and after. An insert without a currency must give USD, and inserting `GBP` must fail with `22P02`. Direct updates by the owner and a member must fail with `42501` (no update grant); updates through a security-definer path and the service role must fail with `23514` from the trigger. Members must be able to read the currency through RLS. Apply [data-model.md](data-model.md#schema-change) for `public.household_currency`, `public.households.currency` and `private.keep_household_currency()`.
-- [ ] T004 [P] Write failing tests in `tests/money.test.mjs`. `formatMoney` in USD must be byte-identical to the current `money()` in `src/lib/budget.ts` for negative, zero and positive values and for `bigint` sums above `Number.MAX_SAFE_INTEGER`. Check the EUR display and input examples from the [data-model.md value rules](data-model.md#value-rules), `sign: "always"` and `wholeUnits: "drop-zero"`. Check `parseMoneyInput` for every accepted and rejected example, each error code from the [contract](contracts/currency.md#money-module--srclibmoneyts), and the 9,999,999.99 range bound. Also cover `moneyInputValue` and `canonicalAmount`.
+- [X] T003 [P] Write failing migration tests in `tests/currency.test.mjs`. Cover both a fresh database and a populated one (using the cutoff loader from 002 T001). Existing households must read as USD, with household, category, cash and statement totals identical before and after. An insert without a currency must give USD, and inserting `GBP` must fail with `22P02`. Direct updates by the owner and a member must fail with `42501` (no update grant); updates through a security-definer path and the service role must fail with `23514` from the trigger. Members must be able to read the currency through RLS. Apply [data-model.md](data-model.md#schema-change) for `public.household_currency`, `public.households.currency` and `private.keep_household_currency()`.
+- [X] T004 [P] Write failing tests in `tests/money.test.mjs`. `formatMoney` in USD must be byte-identical to the current `money()` in `src/lib/budget.ts` for negative, zero and positive values and for `bigint` sums above `Number.MAX_SAFE_INTEGER`. Check the EUR display and input examples from the [data-model.md value rules](data-model.md#value-rules), `sign: "always"` and `wholeUnits: "drop-zero"`. Check `parseMoneyInput` for every accepted and rejected example, each error code from the [contract](contracts/currency.md#money-module--srclibmoneyts), and the 9,999,999.99 range bound. Also cover `moneyInputValue` and `canonicalAmount`.
 
 ### Implementation
 
-- [ ] T005 Create `supabase/migrations/20261231000100_household_currency.sql` with the enum, the defaulted column and the immutability trigger. Apply [data-model.md](data-model.md#schema-change) for `public.household_currency`, `public.households.currency` and `private.keep_household_currency()`. Revoke trigger function execution from `public`, `anon` and `authenticated`, following the existing migrations.
-- [ ] T006 Apply migrations locally and regenerate `src/lib/supabase/database.types.ts` so that `Constants.public.Enums.household_currency` exists. Make T003 pass.
-- [ ] T007 Implement `src/lib/money.ts` per the [money module contract](contracts/currency.md#money-module--srclibmoneyts) and [research 3](research.md#3-one-pure-money-module-for-formatting-and-input). Apply the [data-model.md value rules](data-model.md#value-rules) for USD and EUR display, accepted and rejected input, and the per-value range. It must be pure: no `Intl`, no floating point, no React or Supabase imports. Use U+00A0 before `€`, and take the negative sign from the current USD formatter. Make T004 pass.
-- [ ] T008 Make `money()` and `spendingStatus()` in `src/lib/budget.ts` delegate to `formatMoney` with a `currency` argument. Replace the `.00` stripping with `wholeUnits: "drop-zero"`. Update callers and `tests/budget.test.mjs`, keeping the existing USD expectations.
-- [ ] T009 [P] Give `parseCashAmount` in `src/lib/cash-flow/input.ts` a `currency` argument, built on `parseMoneyInput`, and keep `parseWireCents` unchanged. Add EUR cases for opening (signed), payment and expectation amounts to `tests/cash-input.test.mjs`.
-- [ ] T010 [P] Create `src/components/household-currency.tsx` with a `HouseholdCurrency` provider and a `useMoney()` hook that returns `format`, `parse`, `inputValue` and `label` for the provided currency. Throw if it is used without a provider, and never default to USD ([data-model.md](data-model.md#household-currency), `Household currency.Read`).
-- [ ] T011 Select `currency` with the household row and validate it with a Zod enum over `Constants.public.Enums.household_currency` in `src/lib/supabase/ledger.ts`, `src/app/households/page.tsx`, `src/app/account/page.tsx`, `src/app/account/import/page.tsx` and `src/app/invitations/page.tsx`. A failed or invalid read must give the existing unavailable state ([data-model.md](data-model.md#household-currency), `Household currency.Read`). Wrap each page's client tree in `HouseholdCurrency`.
-- [ ] T012 Route every `money(` call and every hard-coded "(USD)" label in `src/app` and `src/components` (except `src/app/page.tsx`) through `formatMoney`, `useMoney()` or `currencyLabel` with the loaded currency. At this point only USD households exist, so output must not change.
+- [X] T005 Create `supabase/migrations/20270102000100_household_currency.sql` with the enum, the defaulted column and the immutability trigger. Apply [data-model.md](data-model.md#schema-change) for `public.household_currency`, `public.households.currency` and `private.keep_household_currency()`. Revoke trigger function execution from `public`, `anon` and `authenticated`, following the existing migrations.
+- [X] T006 Apply migrations locally and regenerate `src/lib/supabase/database.types.ts` so that `Constants.public.Enums.household_currency` exists. Make T003 pass.
+- [X] T007 Implement `src/lib/money.ts` per the [money module contract](contracts/currency.md#money-module--srclibmoneyts) and [research 3](research.md#3-one-pure-money-module-for-formatting-and-input). Apply the [data-model.md value rules](data-model.md#value-rules) for USD and EUR display, accepted and rejected input, and the per-value range. It must be pure: no `Intl`, no floating point, no React or Supabase imports. Use U+00A0 before `€`, and take the negative sign from the current USD formatter. Make T004 pass.
+- [X] T008 Make `money()` and `spendingStatus()` in `src/lib/budget.ts` delegate to `formatMoney` with a `currency` argument. Replace the `.00` stripping with `wholeUnits: "drop-zero"`. Update callers and `tests/budget.test.mjs`, keeping the existing USD expectations.
+- [X] T009 [P] Give `parseCashAmount` in `src/lib/cash-flow/input.ts` a `currency` argument, built on `parseMoneyInput`, and keep `parseWireCents` unchanged. Add EUR cases for opening (signed), payment and expectation amounts to `tests/cash-input.test.mjs`.
+- [X] T010 [P] Create `src/components/household-currency.tsx` with a `HouseholdCurrency` provider and a `useMoney()` hook that returns `format`, `parse`, `inputValue` and `label` for the provided currency. Throw if it is used without a provider, and never default to USD ([data-model.md](data-model.md#household-currency), `Household currency.Read`).
+- [X] T011 Select `currency` with the household row and validate it with a Zod enum over `Constants.public.Enums.household_currency` in `src/lib/supabase/ledger.ts`, `src/app/households/page.tsx`, `src/app/account/page.tsx`, `src/app/account/import/page.tsx` and `src/app/invitations/page.tsx`. A failed or invalid read must give the existing unavailable state ([data-model.md](data-model.md#household-currency), `Household currency.Read`). Wrap each page's client tree in `HouseholdCurrency`.
+- [X] T012 Route every `money(` call and every hard-coded "(USD)" label in `src/app` and `src/components` (except `src/app/page.tsx`) through `formatMoney`, `useMoney()` or `currencyLabel` with the loaded currency. At this point only USD households exist, so output must not change.
 
 **Checkpoint** `npm run check` and `npm run test:live` pass with identical USD output. The previous app build works against the migrated database ([Quickstart E](quickstart.md#e-rollout-check)).
 
@@ -55,45 +55,45 @@ Before touching Next.js code, read the relevant guide in
 
 ### Tests first
 
-- [ ] T013 [P] [US1] Extend `tests/auth/households.py`:
+- [X] T013 [P] [US1] Extend `tests/auth/households.py`:
   - USD is preselected, and the "can't be changed later" hint is announced.
   - Creating a EUR household shows "Olive · EUR" in the list and "Currency · EUR (fixed)" in the active household panel.
   - A retry with the same submission ID but a different currency is rejected.
   - An invalid currency value is rejected.
-- [ ] T014 [P] [US1] Extend `tests/auth/budget.py` and `tests/auth/expenses.py` with EUR cases:
+- [X] T014 [P] [US1] Extend `tests/auth/budget.py` and `tests/auth/expenses.py` with EUR cases:
   - Field labels read "(EUR)".
   - `25,05`, `2.000,00` and `9.999.999,99` are accepted. `25.05`, `1 234,56` and `10.000.000,00` are rejected with the [contract hints](contracts/currency.md#money-module--srclibmoneyts), and the draft is kept.
   - Editing an expense prefills `25,05`.
   - Budget labels show `700 € left` and `634,95 € left`.
-- [ ] T015 [P] [US1] Extend `tests/auth/account.py`:
+- [X] T015 [P] [US1] Extend `tests/auth/account.py`:
   - Run spec scenarios US1-2 and US1-4 in Olive: running balances, totals, forecast `1.500,00 €` and `+500,00 €`, and `-1.300,00 €` after May salary drops.
   - A member of both Maple and Olive switching between them sees no `$` in Olive regions and no `€` in Maple regions.
   - The account total's "As of" line contains "EUR".
 
   The forecast checks (US1-4) need spec 002 US3 (002 T039–T046), which is not built yet. Until it is, skip them with that reason rather than deleting them.
-- [ ] T016 [P] [US1] Extend `tests/auth/invitations.py`. The owner's invitations page must say "Invitees join a EUR household." The local mail capture must contain "in euros (EUR)" and not the household name.
+- [X] T016 [P] [US1] Extend `tests/auth/invitations.py`. The owner's invitations page must say "Invitees join a EUR household." The local mail capture must contain "in euros (EUR)" and not the household name.
 
 ### Implementation
 
-- [ ] T017 [US1] Accept and validate `currency` in `createHousehold` in `src/app/households/actions.ts`. Insert it, and include it in the idempotent retry match so a retry with a different currency returns "Reload the form and try again." Apply [data-model.md](data-model.md#schema-change) for `public.households.currency`.
-- [ ] T018 [US1] Add the required "Currency" radio group (USD default, EUR) with its hint to `src/app/households/create-form.tsx`. Disable it while the form is submitting, and preserve the choice on error.
-- [ ] T019 [US1] Show the currency code:
+- [X] T017 [US1] Accept and validate `currency` in `createHousehold` in `src/app/households/actions.ts`. Insert it, and include it in the idempotent retry match so a retry with a different currency returns "Reload the form and try again." Apply [data-model.md](data-model.md#schema-change) for `public.households.currency`.
+- [X] T018 [US1] Add the required "Currency" radio group (USD default, EUR) with its hint to `src/app/households/create-form.tsx`. Disable it while the form is submitting, and preserve the choice on error.
+- [X] T019 [US1] Show the currency code:
   - in the household list and active household panel in `src/app/households/page.tsx`;
   - in the role and time zone lines in `src/app/budget/page.tsx` and `src/app/expenses/page.tsx`;
   - in `src/components/account-total.tsx` (the "As of" line) and `src/components/account-summary.tsx`.
-- [ ] T020 [P] [US1] Update expense entry in `src/app/expenses/expense-editor.tsx` and `src/app/expenses/expense-list.tsx`:
+- [X] T020 [P] [US1] Update expense entry in `src/app/expenses/expense-editor.tsx` and `src/app/expenses/expense-list.tsx`:
   - labels via `useMoney().label`;
   - parse with `parseMoneyInput` and send `canonicalAmount` to `/expenses/write`;
   - prefill with `moneyInputValue`;
   - map each error code to its hint.
-- [ ] T021 [P] [US1] Update `src/app/budget/limit-editor.tsx` the same way: label, parse, then send `canonicalAmount` to `saveLimit`. Pass the household currency to `spendingStatus` in `src/app/budget/page.tsx`.
-- [ ] T022 [P] [US1] Update the account screens:
+- [X] T021 [P] [US1] Update `src/app/budget/limit-editor.tsx` the same way: label, parse, then send `canonicalAmount` to `saveLimit`. Pass the household currency to `spendingStatus` in `src/app/budget/page.tsx`.
+- [X] T022 [P] [US1] Update the account screens:
   - Replace the fixed "· USD" in `src/app/account/statement.tsx`.
   - Make `src/app/account/cash-dialog.tsx`, `src/app/account/opening-editor.tsx` and `src/app/account/income-editor.tsx` use currency-aware labels, `parseCashAmount(…, currency)`, prefill and formatting.
   - Once spec 002 US3 (002 T039–T046) has landed, format forecast figures with `sign: "always"` for net change wherever they are rendered. Until then, this item is blocked.
-- [ ] T023 [P] [US1] Pass the household currency to `invitationMailer` in `src/app/invitations/action/delivery.ts` from `src/app/invitations/action/route.ts`, and use the [contract email text](contracts/currency.md#where-the-currency-appears). Add the owner-page line in `src/app/invitations/page.tsx`.
-- [ ] T024 [US1] Keep EUR amounts from wrapping at 320 CSS pixels (U+00A0 plus the existing `wrap-anywhere` behavior on long totals). Scope any remaining `$`-matching assertions in `tests/auth/*.py` to named regions so EUR pages cannot mask USD regressions.
-- [ ] T025 [US1] Run `npm run check` and `npm run test:live` against the local stack and fix regressions.
+- [X] T023 [P] [US1] Pass the household currency to `invitationMailer` in `src/app/invitations/action/delivery.ts` from `src/app/invitations/action/route.ts`, and use the [contract email text](contracts/currency.md#where-the-currency-appears). Add the owner-page line in `src/app/invitations/page.tsx`.
+- [X] T024 [US1] Keep EUR amounts from wrapping at 320 CSS pixels (U+00A0 plus the existing `wrap-anywhere` behavior on long totals). Scope any remaining `$`-matching assertions in `tests/auth/*.py` to named regions so EUR pages cannot mask USD regressions.
+- [X] T025 [US1] Run `npm run check` and `npm run test:live` against the local stack and fix regressions.
 
 **Checkpoint** US1 works on its own: a EUR household can be run entirely by manual entry, and every USD journey and figure is unchanged (SC-001, SC-002).
 
@@ -107,22 +107,22 @@ Depends on Phase 2 only. It can run alongside Phase 3 except for T035, which use
 
 ### Tests first
 
-- [ ] T026 [P] [US2] Add failing cell-level parser tests to `tests/pdf-review.test.mjs`:
+- [X] T026 [P] [US2] Add failing cell-level parser tests to `tests/pdf-review.test.mjs`:
   - every row of the [currency detection](contracts/pdf-review.md#currency-detection), [EUR amount](contracts/pdf-review.md#eur-amounts), [date](contracts/pdf-review.md#dates) and [receipt label](contracts/pdf-review.md#receipt-labels) rules, including U+202F grouping;
   - a mixed-style document;
   - a foreign card payment row;
   - local-language headers rejected as an unsupported layout.
 
   Assert that USD rows and `sourceToken` values are unchanged for every existing fixture. Update the existing rejection assertions in `tests/pdf-review.test.mjs` (the `foreign-statement` / `foreign-receipt` checks) from `unsupported-currency` to `currency-mismatch` for a USD household. Apply [data-model.md](data-model.md#document-currency-browser-only) for `Document currency.currency`, `Document currency.amountStyle` and `Document currency.dateOrder`, and [data-model.md](data-model.md#proposed-row-extended) for `Proposed row.foreign`.
-- [ ] T027 [P] [US2] Rename the existing `foreign-statement` and `foreign-receipt` fixtures in `tests/fixtures/cash-flow/generate.mjs` to `eur-in-usd-statement` and `eur-in-usd-receipt`, and update every reference in `tests/pdf-review.test.mjs` and `tests/auth/pdf_review.py`, so "foreign" only means a foreign-currency row. Then add EUR fixtures and register them in `tests/import-fixtures.mjs`:
+- [X] T027 [P] [US2] Rename the existing `foreign-statement` and `foreign-receipt` fixtures in `tests/fixtures/cash-flow/generate.mjs` to `eur-in-usd-statement` and `eur-in-usd-receipt`, and update every reference in `tests/pdf-review.test.mjs` and `tests/auth/pdf_review.py`, so "foreign" only means a foreign-currency row. Then add EUR fixtures and register them in `tests/import-fixtures.mjs`:
   - the US2-1 statement (payroll 2.000,00, Market 25,05, bus 40,00);
   - the US2-3 receipt (01.04.2024, 23,00 subtotal, 2,05 VAT, 25,05 paid, € on each line);
   - the foreign card payment statement;
   - a mixed-currency statement and an unlabeled statement;
   - a `Datum Buchungstext Soll Haben` statement;
   - the SC-003 20-row statement (16 eligible, 2 matches, 2 unsupported).
-- [ ] T028 [P] [US2] Add `currency` cases to `tests/import-adapters.test.mjs`: required, `USD` or `EUR` only, and stripped from the RPC payload. Add contract cases to `tests/auth/import_contract.py`: a mismatched currency gets 409 `{ "code": "currency" }` with no rows saved, and a matching replay with the same `requestId` behaves as in 002.
-- [ ] T029 [P] [US2] Extend `tests/auth/pdf_review.py` with spec scenarios US2-1 to US2-8 in Olive:
+- [X] T028 [P] [US2] Add `currency` cases to `tests/import-adapters.test.mjs`: required, `USD` or `EUR` only, and stripped from the RPC payload. Add contract cases to `tests/auth/import_contract.py`: a mismatched currency gets 409 `{ "code": "currency" }` with no rows saved, and a matching replay with the same `requestId` behaves as in 002.
+- [X] T029 [P] [US2] Extend `tests/auth/pdf_review.py` with spec scenarios US2-1 to US2-8 in Olive:
   - the layout hint before file selection;
   - cross-currency, mixed and unlabeled rejections, each saving nothing, with the existing `eur-in-usd-*` rejection checks updated to the new message;
   - foreign-row selection needing the "Amount is in EUR" confirmation, even after the amount is corrected;
@@ -131,17 +131,17 @@ Depends on Phase 2 only. It can run alongside Phase 3 except for T035, which use
 
 ### Implementation
 
-- [ ] T030 [US2] Add a `currency` parameter to `parsePdfLayout` in `src/lib/cash-flow/pdf-layouts.ts`. Replace the whole-text USD check with marker collection outside description cells, and reject with `missing-currency`, `mixed-currency` or `currency-mismatch` (carrying the document code). Apply [data-model.md](data-model.md#document-currency-browser-only) for `Document currency.currency`.
-- [ ] T031 [US2] Implement EUR amount reading and per-document style selection, and currency-dependent date order, in `src/lib/cash-flow/pdf-layouts.ts`. Emit "Check amount format" and "Enter an unambiguous date" issues per the contract. Apply [data-model.md](data-model.md#document-currency-browser-only) for `Document currency.amountStyle` and `Document currency.dateOrder`.
-- [ ] T032 [US2] In `src/lib/cash-flow/pdf-layouts.ts`:
+- [X] T030 [US2] Add a `currency` parameter to `parsePdfLayout` in `src/lib/cash-flow/pdf-layouts.ts`. Replace the whole-text USD check with marker collection outside description cells, and reject with `missing-currency`, `mixed-currency` or `currency-mismatch` (carrying the document code). Apply [data-model.md](data-model.md#document-currency-browser-only) for `Document currency.currency`.
+- [X] T031 [US2] Implement EUR amount reading and per-document style selection, and currency-dependent date order, in `src/lib/cash-flow/pdf-layouts.ts`. Emit "Check amount format" and "Enter an unambiguous date" issues per the contract. Apply [data-model.md](data-model.md#document-currency-browser-only) for `Document currency.amountStyle` and `Document currency.dateOrder`.
+- [X] T032 [US2] In `src/lib/cash-flow/pdf-layouts.ts`:
   - Add `VAT` to the excluded receipt lines.
   - Make merchant detection skip lines containing any currency code.
   - Set `foreign` and the "Foreign currency transaction" issue on rows whose description, receipt item lines, or paid-total line (as a second amount) mention another currency.
 
   Apply [data-model.md](data-model.md#proposed-row-extended) for `Proposed row.foreign`. Make T026 pass.
-- [ ] T033 [US2] Pass the household currency and name through `readPdf` in `src/lib/cash-flow/pdf-reader.ts`, and map the new error codes to the [contract messages](contracts/pdf-review.md#currency-detection) ("This document is in EUR. Olive uses USD.").
-- [ ] T034 [US2] Add `currency` to `importCommand` in `src/lib/cash-flow/import.ts`. In `src/app/account/import/confirm/route.ts`, read the household's currency after the existing guard and return 409 `{ "code": "currency" }` on mismatch. Strip `currency` before calling `confirm_import` in `src/lib/supabase/cash-import.ts`. Make T028 pass.
-- [ ] T035 [US2] Update `src/app/account/import/review.tsx`:
+- [X] T033 [US2] Pass the household currency and name through `readPdf` in `src/lib/cash-flow/pdf-reader.ts`, and map the new error codes to the [contract messages](contracts/pdf-review.md#currency-detection) ("This document is in EUR. Olive uses USD.").
+- [X] T034 [US2] Add `currency` to `importCommand` in `src/lib/cash-flow/import.ts`. In `src/app/account/import/confirm/route.ts`, read the household's currency after the existing guard and return 409 `{ "code": "currency" }` on mismatch. Strip `currency` before calling `confirm_import` in `src/lib/supabase/cash-import.ts`. Make T028 pass.
+- [X] T035 [US2] Update `src/app/account/import/review.tsx`:
   - the layout hint per currency;
   - pass the currency to `readPdf` and the confirm command;
   - on a 409 currency response, discard the preview with the contract message;
@@ -151,18 +151,18 @@ Depends on Phase 2 only. It can run alongside Phase 3 except for T035, which use
   - parse amount edits with `parseMoneyInput` and prefill with `moneyInputValue`;
   - show the foreign-row issue, start the row deselected, and require the "Amount is in EUR" (or USD) checkbox before it can be selected;
   - exclude an unconfirmed foreign row from the count and net effect.
-- [ ] T036 [US2] Run `npm run fixtures:pdf`, `npm run test:pdf` and `npm run test:imports` and fix regressions.
+- [X] T036 [US2] Run `npm run fixtures:pdf`, `npm run test:pdf` and `npm run test:imports` and fix regressions.
 
 **Checkpoint** US2 works with the Phase 2 foundation. Every existing USD fixture imports exactly as before (SC-002), and cross-currency loads are 100% rejected (SC-004).
 
 ## Phase 5 — Polish and verification
 
-- [ ] T037 [P] Add Olive's household, budget, expenses, account and import pages to `tests/auth/accessibility.py`, including keyboard operation of the currency radio group and no horizontal scroll at 320 CSS pixels.
-- [ ] T038 [P] Document the household currency, `src/lib/money.ts`, the `HouseholdCurrency` context and the import currency check in `docs/architecture.md`.
+- [X] T037 [P] Add Olive's household, budget, expenses, account and import pages to `tests/auth/accessibility.py`, including keyboard operation of the currency radio group and no horizontal scroll at 320 CSS pixels.
+- [X] T038 [P] Document the household currency, `src/lib/money.ts`, the `HouseholdCurrency` context and the import currency check in `docs/architecture.md`.
 - [ ] T039 Run the manual VoiceOver (Safari) and NVDA (Firefox) checks from [Quickstart D](quickstart.md#d-accessibility) and record what each reads in `specs/003-household-currency/validation.md`. If either misreads `1.234,56 €`, apply the [research 8 fallback](research.md#8-accessibility-of-european-amounts) in `src/lib/money.ts` consumers and re-run T037.
 - [ ] T040 Run [Quickstart E](quickstart.md#e-rollout-check) against a populated disposable database and record the before-and-after totals and the previous build's results in `specs/003-household-currency/validation.md`.
 - [ ] T041 Run the five-tester SC-005 check (create a EUR household, enter 25,05 €, name the currency from the budget, statement and import screens) and record the results in `specs/003-household-currency/validation.md`.
-- [ ] T042 Run `npm run check` and `npm run test:live` once more, and record any skipped checks and open risks in `specs/003-household-currency/validation.md`.
+- [X] T042 Run `npm run check` and `npm run test:live` once more, and record any skipped checks and open risks in `specs/003-household-currency/validation.md`.
 
 ## Dependencies
 

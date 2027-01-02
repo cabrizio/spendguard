@@ -6,8 +6,9 @@ Everything in the 002 contract still applies. This file lists only what changes.
 
 ## Local review
 
-- `readPdf(file, kind, household, currency, today, cancel)` and
-  `parsePdfLayout({ kind, today, pages, currency })` take the household currency.
+- `readPdf(file, kind, { id, name, currency }, today, cancel)` and
+  `parsePdfLayout({ kind, today, pages, currency })` take the household
+  currency. The name is only used in the mismatch message.
 - Before selection, describe the layout for the active currency:
   - USD: "A USD statement with Date, Description, Debit and Credit columns,
     e.g. 04/01/2024 · 1,234.56."
@@ -29,7 +30,7 @@ Everything in the 002 contract still applies. This file lists only what changes.
    EUR. Olive uses USD." (codes and household name filled in).
 5. Markers in description cells, a different currency on a receipt item
    line, or a second amount in another currency on the paid-total line
-   (e.g. `Total paid 25,05 € (USD 27.10)`) set `foreign: true` on that row.
+   (e.g. `Total paid 25,05 € / USD 27.10`) set `foreign: true` on that row.
 
 ### EUR amounts
 
@@ -40,7 +41,7 @@ Everything in the 002 contract still applies. This file lists only what changes.
 | `25,05 €` · `€25,05` · `EUR 25,05` · `25,05 EUR` | 2505 cents |
 | `1.234` · `1,234` (no decimals) | Issue "Check amount format", always, whatever the style of other amounts |
 | Both styles in one document | Issue "Check amount format" on every amount |
-| `25,055` | Issue "Enter a valid amount" |
+| `1.234,567` (more than two decimals) | Issue "Enter a valid amount" |
 
 USD keeps the 002 rules: dot-decimal only, with `$` optional.
 
@@ -79,7 +80,7 @@ Adds `currency: "USD" | "EUR"` to the command (`importCommand` in
 `src/lib/cash-flow/import.ts`). After the existing session and Zod checks,
 the route reads the household's currency:
 
-- Mismatch → 409 `{ "code": "currency" }`. The review shows "This review no
+- Mismatch → 409 `{ "error": "conflict", "code": "currency" }`. The review shows "This review no
   longer matches the household's currency. Start a new review." and
   discards the preview.
 - Match → call `confirm_import` exactly as in 002. The RPC payload does not

@@ -12,30 +12,43 @@ const transfer = ["2024-04-17", "Account transfer", "50.00"];
 const refund = ["2024-04-18", "Refund", "", "12.00"];
 const maxBytes = 10 * 1024 * 1024;
 
-// Only fixed printable ASCII literals. Deliberately paint the money columns
-// before the description so text stream order cannot imply direction.
+// Only fixed printable ASCII literals, plus the two WinAnsi glyphs EUR
+// documents need: the euro sign (byte 0x80) and a no-break space (0xA0).
+// Deliberately paint the money columns before the description so text stream
+// order cannot imply direction.
+const winAnsi = { "\u20ac": "\x80", "\u00a0": "\xa0" };
 function text(x, y, value) {
   if (!value) return "";
-  if (/[^ -~]|[()\\]/.test(value)) throw new Error("Unsupported fixture text");
-  return `BT /F1 11 Tf ${x} ${y} Td (${value}) Tj ET\n`;
+  if (/[^ -~\u20ac\u00a0]|[()\\]/.test(value))
+    throw new Error("Unsupported fixture text");
+  const encoded = value.replace(/[\u20ac\u00a0]/g, (c) => winAnsi[c]);
+  return `BT /F1 11 Tf ${x} ${y} Td (${encoded}) Tj ET\n`;
 }
 
 function statement(
   rows,
-  { labels = headers, currency = "USD", perPage = 28, balances = false } = {},
+  {
+    labels = headers,
+    currency = "USD",
+    title = "Synthetic bank statement - " + currency,
+    perPage = 28,
+    balances = false,
+    opening = "500.00",
+    closing = "2,434.95",
+  } = {},
 ) {
   const pages = [];
   for (let start = 0; start < rows.length; start += perPage) {
     const grid = [labels, ...rows.slice(start, start + perPage)];
-    let content = text(36, 760, "Synthetic bank statement - " + currency);
+    let content = text(36, 760, title);
     if (balances)
-      content += text(36, 740, "Opening balance") + text(486, 740, "500.00");
+      content += text(36, 740, "Opening balance") + text(486, 740, opening);
     for (const [i, row] of grid.entries()) {
       for (const j of [3, 2, 0, 1])
         content += text(columns[j], 718 - 22 * i, row[j]);
     }
     if (balances)
-      content += text(36, 50, "Closing balance") + text(486, 50, "2,434.95");
+      content += text(36, 50, "Closing balance") + text(486, 50, closing);
     pages.push(content);
   }
   return pages;
@@ -46,18 +59,22 @@ function receipt({
   paid = market[2],
   second = "",
   currency = "USD",
+  lines = [
+    ["Produce", "15.00"],
+    ["Bread", "8.00"],
+    ["Subtotal", "23.00"],
+    ["Tax", "2.05"],
+  ],
+  change = "4.95",
 } = {}) {
   return [
     text(36, 760, "Synthetic receipt - " + currency) +
       text(36, 740, market[1]) +
       text(36, 718, date) +
       [
-        ["Produce", "15.00"],
-        ["Bread", "8.00"],
-        ["Subtotal", "23.00"],
-        ["Tax", "2.05"],
+        ...lines,
         ["Total paid", paid],
-        ["Change", "4.95"],
+        ["Change", change],
         [second ? "Total paid" : "", second],
       ]
         .map(
@@ -73,6 +90,35 @@ function purchases(count) {
     "2024-04-12",
     "Purchase " + (i + 1),
     i + 1 + ".00",
+  ]);
+}
+
+// Spec 003 EUR documents: English layout, European amounts and dates.
+const euro = (amount) => amount + "\u00a0\u20ac";
+const eurMarket = ["01.04.2024", "Market", "25,05"];
+const eurPayroll = ["05.04.2024", "Payroll", "", "2.000,00"];
+const eurBus = ["10.04.2024", "Bus", "40,00"];
+const eurFreelance = ["08.04.2024", "Freelance", "", "150,00"];
+const eurTransfer = ["17.04.2024", "Account transfer", "50,00"];
+const eurRefund = ["18.04.2024", "Refund", "", "12,00"];
+const eur = { currency: "EUR" };
+const eurReceipt = {
+  ...eur,
+  date: "01.04.2024",
+  paid: euro("25,05"),
+  lines: [
+    ["Produce", euro("15,00")],
+    ["Bread", euro("8,00")],
+    ["Subtotal", euro("23,00")],
+    ["VAT", euro("2,05")],
+  ],
+  change: euro("4,95"),
+};
+function eurPurchases(count) {
+  return Array.from({ length: count }, (_, i) => [
+    "12.04.2024",
+    "Purchase " + (i + 1),
+    i + 1 + ",00",
   ]);
 }
 
@@ -118,8 +164,97 @@ const documents = {
   "missing-column": () => statement([market], { labels: headers.slice(0, 3) }),
   "unknown-layout": () =>
     statement([market], { labels: ["Posted", "Memo", "Amount", "Balance"] }),
-  "foreign-statement": () => statement([bus], { currency: "EUR" }),
-  "foreign-receipt": () => receipt({ currency: "EUR" }),
+  // EUR documents that a USD household must reject (named foreign-* in 002).
+  "eur-in-usd-statement": () => statement([bus], { currency: "EUR" }),
+  "eur-in-usd-receipt": () => receipt({ currency: "EUR" }),
+  "eur-statement": () =>
+    statement([eurMarket, eurPayroll, eurBus], {
+      ...eur,
+      perPage: 2,
+      balances: true,
+      opening: "500,00",
+      closing: "2.434,95",
+    }),
+  "eur-receipt": () => receipt(eurReceipt),
+  "eur-foreign-payment": () =>
+    statement(
+      [
+        eurMarket,
+        ["11.04.2024", "Card payment New York USD 10.00, rate 1.08", "9,26"],
+        eurBus,
+      ],
+      eur,
+    ),
+  "eur-foreign-receipt": () =>
+    receipt({ ...eurReceipt, paid: euro("25,05") + " / USD 27.10" }),
+  "eur-mixed-currency": () =>
+    statement([eurMarket, ["11.04.2024", "Shop", "$10.00"]], eur),
+  "eur-unlabeled": () =>
+    statement([eurMarket, eurBus], { title: "Synthetic bank statement" }),
+  "eur-local-headers": () =>
+    statement([eurMarket], {
+      ...eur,
+      labels: ["Datum", "Buchungstext", "Soll", "Haben"],
+    }),
+  "eur-amount-styles": () =>
+    statement(
+      [
+        ["02.04.2024", "Grouped dot", "1.234,56"],
+        ["02.04.2024", "Grouped space", "1 234,56"],
+        ["02.04.2024", "Grouped no-break space", "1\u00a0234,56"],
+        ["02.04.2024", "Plain", "1234,56"],
+        ["02.04.2024", "Sign after", euro("25,05")],
+        ["02.04.2024", "Sign before", "\u20ac25,05"],
+        ["02.04.2024", "Code before", "EUR 25,05"],
+        ["02.04.2024", "Code after", "25,05 EUR"],
+        ["02.04.2024", "No decimals dot", "1.234"],
+        ["02.04.2024", "No decimals comma", "1,234"],
+        ["02.04.2024", "Too precise", "1.234,567"],
+      ],
+      eur,
+    ),
+  "eur-dot-style": () =>
+    statement(
+      [
+        ["02.04.2024", "Grouped comma", "1,234.56"],
+        ["02.04.2024", "Cents", "25.05"],
+      ],
+      eur,
+    ),
+  "eur-mixed-style": () =>
+    statement(
+      [
+        ["02.04.2024", "Comma decimals", "25,05"],
+        ["02.04.2024", "Dot decimals", "1,234.56"],
+      ],
+      eur,
+    ),
+  "eur-dates": () =>
+    statement(
+      [
+        ["2024-04-01", "ISO", "1,00"],
+        ["01.04.2024", "Dotted", "1,00"],
+        ["13/04/2024", "Day first", "1,00"],
+        ["04/13/2024", "Month first", "1,00"],
+        ["04/05/2024", "Ambiguous", "1,00"],
+      ],
+      eur,
+    ),
+  // SC-003: 16 eligible new rows, Market and Bus as saved matches and two
+  // unsupported rows.
+  "eur-rows-20": () =>
+    statement(
+      [
+        eurMarket,
+        eurPayroll,
+        eurFreelance,
+        eurBus,
+        ...eurPurchases(14),
+        eurTransfer,
+        eurRefund,
+      ],
+      eur,
+    ),
   "pages-50": () => statement(purchases(50), { perPage: 1 }),
   "pages-51": () => statement(purchases(51), { perPage: 1 }),
   "rows-500": () => statement(purchases(500)),
@@ -142,7 +277,10 @@ function stream(data, attributes = "") {
 
 // Build a small classic cross-reference table. Latin-1 keeps every character
 // one byte wide, even for binary streams. /Contents of page one is object 5.
-function pdf(pages, { image = false, encrypted, padding = 0 } = {}) {
+function pdf(
+  pages,
+  { image = false, encrypted, padding = 0, winAnsi = false } = {},
+) {
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => 4 + 2 * i + " 0 R").join(" ")}] >>`,
@@ -151,7 +289,9 @@ function pdf(pages, { image = false, encrypted, padding = 0 } = {}) {
           "\xff\x81\xbd\xa5\xbd\x81\x99\xff",
           "/Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 1 ",
         )
-      : "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+      : // Only documents that draw a WinAnsi glyph declare the encoding, so
+        // every ASCII-only fixture keeps its exact bytes.
+        `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica${winAnsi ? " /Encoding /WinAnsiEncoding" : ""} >>`,
   ];
   const resource = image
     ? "/XObject << /Im1 3 0 R >>"
@@ -182,7 +322,12 @@ function pdf(pages, { image = false, encrypted, padding = 0 } = {}) {
 }
 
 export function generatePdf(name) {
-  if (Object.hasOwn(documents, name)) return pdf(documents[name]());
+  if (Object.hasOwn(documents, name)) {
+    const pages = documents[name]();
+    return pdf(pages, {
+      winAnsi: pages.some((page) => /[\x80\xa0]/.test(page)),
+    });
+  }
   if (protectedNames.includes(name)) {
     // Frozen AES-128 receipt streams from pypdf 6.21.4. Re-encrypting on
     // each run would randomize the IV and change the source document.

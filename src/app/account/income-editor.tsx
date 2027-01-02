@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { money } from "@/lib/budget";
+import { useMoney } from "@/components/household-currency";
 import type { CashRow } from "@/lib/cash-flow/snapshot";
 import type { CashCommand } from "@/lib/supabase/cash-flow";
 import { CashDialog } from "./cash-dialog";
@@ -16,6 +16,7 @@ export function IncomeEditor({
   draft: IncomeDraft;
   onClose: () => void;
 }) {
+  const money = useMoney();
   const { entry, date } = draft;
   const [deletion, setDeletion] =
     useState<Extract<CashCommand, { action: "deleteIncome" }>>();
@@ -74,7 +75,8 @@ export function IncomeEditor({
             {entry.description ||
               (entry.kind === "salary" ? "Salary" : "Extra income")}
           </strong>{" "}
-          for {money(entry.changeCents)} on {entry.date}? This can’t be undone.
+          for {money.format(entry.changeCents)} on {entry.date}? This can’t be
+          undone.
         </p>
       )}
     </CashDialog>

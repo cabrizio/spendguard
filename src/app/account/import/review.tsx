@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { FileText, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useMoney } from "@/components/household-currency";
 import { useAccountSnapshot } from "@/components/use-account-snapshot";
-import { money } from "@/lib/budget";
 import { readPdf, ReviewError } from "@/lib/cash-flow/pdf-reader";
 import type { DocumentKind } from "@/lib/cash-flow/pdf-layouts";
 import {
@@ -27,7 +27,15 @@ function post(url: string, body: string, signal: AbortSignal) {
   });
 }
 
-export function Review() {
+// Spec 003: describe the supported layout in the household's own style.
+const layouts = {
+  USD: { example: "04/01/2024 · 1,234.56" },
+  EUR: { example: "01.04.2024 · 1.234,56" },
+};
+
+export function Review({ householdName }: { householdName: string }) {
+  const money = useMoney();
+  const { currency } = money;
   const {
     scope: { household, pageUserId },
     snapshot,
@@ -77,11 +85,12 @@ export function Review() {
       const proposed = await readPdf(
         file,
         kind,
-        household,
+        { id: household, name: householdName, currency },
         today,
         controller.signal,
       );
-      if (!controller.signal.aborted) setRows(proposed.map(draft));
+      if (!controller.signal.aborted)
+        setRows(proposed.map((row) => draft(row, currency)));
     } catch (reason) {
       if (!controller.signal.aborted)
         setError(
@@ -104,7 +113,9 @@ export function Review() {
       ? JSON.stringify({
           household,
           pageUserId,
-          candidates: rows.flatMap((row) => candidate(row, today) ?? []),
+          candidates: rows.flatMap(
+            (row) => candidate(row, today, currency) ?? [],
+          ),
         })
       : "";
   const key = [snapshot!.revision, today, attempt, body].join(":");
@@ -150,19 +161,27 @@ export function Review() {
   function update(row: Draft, change: Partial<Draft>) {
     const changedKey =
       "amount" in change || "date" in change || "direction" in change;
+    // Editing a foreign row's amount keeps the confirmation requirement.
+    const recheck = "amount" in change && row.foreign;
 
     setRows((current) =>
       current.map((entry) => {
         const next = entry.id === row.id ? { ...entry, ...change } : entry;
-        return changedKey && entry.id === row.id
-          ? { ...next, distinct: false, include: false }
-          : next;
+        if (!changedKey || entry.id !== row.id) return next;
+        return {
+          ...next,
+          distinct: false,
+          include: false,
+          ...(recheck ? { currencyConfirmed: false } : {}),
+        };
       }),
     );
     setError("");
   }
   const selected = rows.flatMap((row) =>
-    row.include ? (selection(row, statuses.get(row.id), today) ?? []) : [],
+    row.include
+      ? (selection(row, statuses.get(row.id), today, currency) ?? [])
+      : [],
   );
   const effect = selected.reduce(
     (sum, row) =>
@@ -183,6 +202,7 @@ export function Review() {
       requestId: crypto.randomUUID(),
       revision: review!.revision,
       today: review!.today,
+      currency,
       candidateCount: rows.length,
       rows: selected,
     };
@@ -200,6 +220,21 @@ export function Review() {
       if (signal.aborted) return;
       if (response.status === 401 || response.status === 403)
         return denyAccess(response.status);
+      if (
+        response.status === 409 &&
+        (await response
+          .clone()
+          .json()
+          .then((body) => body?.code === "currency")
+          .catch(() => false))
+      ) {
+        // Never retry a review parsed in another currency. Start over.
+        clear();
+        setError(
+          "This review no longer matches the household’s currency. Start a new review.",
+        );
+        return;
+      }
       if (response.status === 409 || response.status === 400) {
         setPending(null);
         setRows((current) =>
@@ -243,8 +278,9 @@ export function Review() {
           Choose a document
         </h2>
         <p className="text-sm text-muted-foreground">
-          Use a USD statement with Date, Description, Debit and Credit columns
-          or a receipt with one paid total. Choose selectable text, without a
+          Use a {currency} statement with Date, Description, Debit and Credit
+          columns, e.g. {layouts[currency].example}, or a receipt in {currency}{" "}
+          with one Total paid (or Total) line. Choose selectable text, without a
           password. Up to 10 MiB, 50 pages, 500 entries and 30 seconds to read.
         </p>
         <div className="flex gap-2 rounded-xl bg-secondary p-3 text-sm text-secondary-foreground">
@@ -361,7 +397,7 @@ export function Review() {
                   Change to today’s cash{" "}
                   <strong>
                     {effect >= 0 ? "+" : ""}
-                    {money(effect)}
+                    {money.format(effect)}
                   </strong>
                 </p>
               </div>

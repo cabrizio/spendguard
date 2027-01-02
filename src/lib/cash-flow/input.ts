@@ -1,21 +1,40 @@
-import { isPurchaseDate, parseExpense, parseLimit } from "../budget.ts";
+import { isPurchaseDate } from "../budget.ts";
+import {
+  parseMoneyInput,
+  type AmountRules,
+  type Currency,
+  type MoneyError,
+} from "../money.ts";
 export { isMonth as isExpectationMonth } from "../budget.ts";
 
 type AmountKind = "opening" | "payment" | "expectation";
 
-// Parse the original form text. Rounding a floating-point amount would silently
-// accept fractional cents. Only an opening balance can represent debt.
+// Only an opening balance can represent debt. A payment must be positive.
+export const cashAmountRules: Record<AmountKind, AmountRules> = {
+  opening: { allowNegative: true, allowZero: true },
+  payment: {},
+  expectation: { allowZero: true },
+};
+
+// Parse the original form text in the household's style. Rounding a
+// floating-point amount would silently accept fractional cents. Callers trim;
+// surrounding whitespace here is a format error, as before spec 003.
+export function parseCashInput(
+  value: unknown,
+  kind: AmountKind,
+  currency: Currency,
+): { cents: number; error?: never } | { error: MoneyError; cents?: never } {
+  if (typeof value !== "string" || value !== value.trim())
+    return { error: "format" };
+  return parseMoneyInput(value, currency, cashAmountRules[kind]);
+}
+
 export function parseCashAmount(
   value: unknown,
   kind: AmountKind,
+  currency: Currency,
 ): number | null {
-  if (typeof value !== "string") return null;
-  if (kind === "payment") return parseExpense(value);
-  if (kind === "opening" && value.startsWith("-")) {
-    const cents = parseLimit(value.slice(1));
-    return cents === null || cents === 0 ? cents : -cents;
-  }
-  return parseLimit(value);
+  return parseCashInput(value, kind, currency).cents ?? null;
 }
 
 export function parseWireCents(

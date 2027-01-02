@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useAccountSnapshot } from "@/components/use-account-snapshot";
-import { money } from "@/lib/budget";
+import { useMoney } from "@/components/household-currency";
 import type { CashCommand, OpeningPreview } from "@/lib/supabase/cash-flow";
 import { CashDialog } from "./cash-dialog";
 
@@ -14,6 +14,7 @@ type Review = {
 
 export function OpeningEditor() {
   const { snapshot } = useAccountSnapshot();
+  const money = useMoney();
   const [draft, setDraft] = useState<{ date: string; cents?: string } | null>(
     null,
   );
@@ -84,12 +85,12 @@ export function OpeningEditor() {
               className="grid gap-2 rounded-xl bg-secondary p-4 wrap-anywhere"
             >
               <p>
-                Start with <strong>{money(review.command.cents)}</strong> on{" "}
-                {review.command.date}.
+                Start with <strong>{money.format(review.command.cents)}</strong>{" "}
+                on {review.command.date}.
               </p>
-              <p>Current total · {money(review.preview.currentCents)}</p>
+              <p>Current total · {money.format(review.preview.currentCents)}</p>
               <p className="font-bold">
-                New total · {money(review.preview.proposedCents)}
+                New total · {money.format(review.preview.proposedCents)}
               </p>
             </div>
           )}

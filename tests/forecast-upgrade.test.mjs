@@ -156,10 +156,12 @@ test("populated upgrade keeps every existing read, total and grant and adds an o
     [],
   );
   assert.ok(added.length > 0);
+  // Later migrations also run here. Spec 003's households.currency column
+  // inherits the table's existing select and insert grants.
   for (const grant of added)
     assert.match(
       grant.name,
-      /^(public\.salary_expectations(\.\w+)?|public\.set_expectation|private\.write_expectation)$/,
+      /^(public\.salary_expectations(\.\w+)?|public\.set_expectation|private\.write_expectation|public\.households\.currency)$/,
     );
 
   await login(member);

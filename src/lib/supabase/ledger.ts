@@ -1,6 +1,7 @@
 import "server-only";
 import { adjacentMonth, householdToday, isMonth, isUuid } from "@/lib/budget";
 import { Constants } from "./database.types";
+import { readCurrency } from "./household-currency";
 import { requireUser } from "./require-user";
 
 export type LedgerParams = {
@@ -40,11 +41,13 @@ export async function loadLedger(params: LedgerParams) {
   } as const;
   const { data: home, error: homeError } = await client
     .from("households")
-    .select("id,name,owner_id,time_zone")
+    .select("id,name,owner_id,time_zone,currency")
     .eq("id", household)
     .maybeSingle();
   if (homeError) return error;
   if (!home) return unavailable;
+  const currency = readCurrency(home.currency);
+  if (!currency) return unavailable;
 
   const today = householdToday(home.time_zone);
   const month = requested ?? today.slice(0, 7);
@@ -81,7 +84,8 @@ export async function loadLedger(params: LedgerParams) {
   }
   return {
     status: "ready" as const,
-    home,
+    home: { ...home, currency },
+    currency,
     owner: home.owner_id === user.id,
     userId: user.id,
     month,
