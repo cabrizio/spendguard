@@ -72,7 +72,7 @@ USD household with the same entries and confirm its figures are unchanged.
 4. **Given** three complete months of EUR spending of 1.200,00 €, 1.500,00 €
    and 1.800,00 € and 2.000,00 € expected May salary, **when** a member opens
    the forecast, **then** show 1.500,00 € estimated spending and a +500,00 €
-   May net change. If May salary falls to 200,00 €, show −1.300,00 €.
+   May net change. If May salary falls to 200,00 €, show -1.300,00 €.
 5. **Given** Sam belongs to Maple (USD) and Olive (EUR), **when** Sam switches
    between them, **then** the active household's currency is visible on the
    household, budget, expense, statement and forecast screens, and no USD
@@ -107,7 +107,7 @@ with nothing saved.
    Transport to the bus purchase and skips Market, **then** the account rises
    by 1.960,00 €, spending rises by 40,00 € and the summary lists two saved
    entries and one skipped.
-3. **Given** a EUR receipt dated 01.04.2027 with a 23,00 € subtotal, 2,05 € VAT
+3. **Given** a EUR receipt dated 01.04.2024 with a 23,00 € subtotal, 2,05 € VAT
    and 25,05 € paid, **when** Giulia reviews it, **then** propose one 25,05 €
    purchase dated April 1 with the merchant, excluding subtotal and VAT lines.
 4. **Given** a EUR statement or receipt, **when** a member of a USD household
@@ -127,15 +127,16 @@ with nothing saved.
 8. **Given** a EUR statement with a 9,26 € debit whose description reads
    "Card payment New York USD 10.00, rate 1.08", **when** Giulia previews it,
    **then** show the row with a "Foreign currency transaction" issue and
-   deselect it. Giulia must correct and select it, or leave it skipped. The
-   other rows preview and import as normal.
+   deselect it. To import it, Giulia must tick "Amount is in EUR" (after
+   correcting the amount if needed) and select it; otherwise it stays
+   skipped. The other rows preview and import as normal.
 
 ### Edge Cases
 
-- Dates in EUR documents: ISO dates (2027-04-01) and dotted day-first dates
-  (01.04.2027) are read directly. Slashed dates are read day-first in EUR
+- Dates in EUR documents: ISO dates (2024-04-01) and dotted day-first dates
+  (01.04.2024) are read directly. Slashed dates are read day-first in EUR
   documents and month-first in USD documents, and are flagged for the
-  reviewer whenever day and month could be swapped (e.g. 04/05/2027).
+  reviewer whenever day and month could be swapped (e.g. 04/05/2024).
 - Document amounts in EUR files: `1.234,56`, `1 234,56` (normal or narrow
   space), `1234,56` and `25,05` are 1.234,56 €, 1.234,56 €, 1.234,56 € and
   25,05 €. `1,234.56` and `25.05` are also read
@@ -150,9 +151,10 @@ with nothing saved.
   of three digits (`1.234,56`). Any other dot, and space grouping such as
   `1 234,56`, is rejected with a hint, never silently reinterpreted.
 - A foreign currency code or symbol inside a statement row's description,
-  or on a receipt alongside the paid total, flags that row; it never rejects
-  the document on its own. The currency stated in headers, summaries and the
-  Debit and Credit amounts decides the document currency.
+  on a receipt item line, or as a second amount on the receipt's paid-total
+  line, flags that row; it never rejects the document on its own. The
+  currency stated in titles, summaries and the Debit, Credit or paid-total
+  amounts decides the document currency.
 - Duplicate detection and repeat-import protection work the same in EUR
   households. Matches are never proposed across households or currencies.
 - An invitation shows the household's currency before acceptance, so a new
@@ -180,7 +182,7 @@ with nothing saved.
 - **FR-004 (US1)** Format EUR amounts in European style everywhere: dot as
   thousands separator, comma as decimal separator, euro sign after the
   amount with a space (`1.234,56 €`). Apply it to negative values
-  (`−1.300,00 €`), signed changes (`+500,00 €`), budget "left" and "over"
+  (`-1.300,00 €`), signed changes (`+500,00 €`), budget "left" and "over"
   labels and forecast shortfalls. Budget labels drop zero cents as USD does
   today (`700 € left`, `634,95 € left`). USD formatting is unchanged.
 - **FR-005 (US1)** In EUR households, accept a comma as the decimal separator
@@ -194,8 +196,10 @@ with nothing saved.
   household's currency. Otherwise reject it before preview, give a reason that
   names the document and household currencies where known, and save nothing.
   A different currency mentioned only inside a row flags that row as a
-  "Foreign currency transaction" that is deselected by default and must be
-  corrected or skipped, as described in Edge Cases.
+  "Foreign currency transaction" that is deselected by default, as described
+  in Edge Cases. It can be selected only after the reviewer explicitly
+  confirms that the amount shown is in the household currency. Correcting
+  the amount does not replace that confirmation.
 - **FR-008 (US2)** Support the existing English statement layout (Date,
   Description, Debit, Credit) and receipt layout for EUR documents, with
   English receipt labels (Total paid, Amount paid, Grand total, Total,
@@ -232,7 +236,8 @@ with nothing saved.
   correction, month change and retry, and is displayed in European style.
 - **SC-002** All existing USD households show identical figures before and
   after the release, and every existing USD PDF fixture imports with the
-  same result.
+  same rows and totals. Rejected fixtures stay rejected, though the message
+  may now name both currencies.
 - **SC-003** On a synthetic 20-row EUR statement with 16 eligible new rows,
   two existing matches and two unsupported rows, all 20 rows are accounted
   for and confirming the 16 twice adds exactly 16. A EUR receipt and its
@@ -240,7 +245,7 @@ with nothing saved.
 - **SC-004** 100% of cross-currency loads (EUR into USD, USD into EUR,
   mixed and unlabeled documents) are rejected before preview with nothing
   saved. Every row that mentions a foreign currency is flagged and none is
-  saved without an explicit correction and selection.
+  saved without an explicit currency confirmation and selection.
 - **SC-005** At least four of five first-time testers can create a EUR
   household, enter 25,05 € without help, and correctly state which currency
   the household uses from the budget, statement and import screens.
