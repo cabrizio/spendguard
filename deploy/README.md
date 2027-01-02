@@ -12,9 +12,9 @@ how to use it.
 | --- | --- |
 | `compose.yaml` | Caddy plus the `app-blue` and `app-green` services |
 | `Caddyfile` | TLS, security headers and the filtered access log |
-| `cloud-init.yaml` | Provisions a new server: users, Docker, Tailscale, SSH, updates, journald |
+| `cloud-init.yaml` | Provisions the Compute Engine VM: users, Docker, IAP-only SSH, updates, journald |
 | `bin/deploy.sh` | Blue/green switch with a lock, health gate, rollback and image cleanup |
-| `bin/backup.sh` | Encrypted database backup to the Storage Box with a manifest |
+| `bin/backup.sh` | Encrypted database backup to the Cloud Storage bucket with a manifest |
 | `bin/restore-check.sh` | Restores the latest backup into a disposable database and compares it |
 | `bin/probe.sh` | Public health, certificate expiry and disk checks |
 | `systemd/` | Timers for backups, restore checks and the probe |

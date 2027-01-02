@@ -33,6 +33,10 @@ export function Invite({ household }: { household: string }) {
             setError(
               "Enter a valid address for someone outside this household.",
             );
+          else if (result?.status === 422)
+            setError(
+              "This address isn’t approved for SpendGuard yet. Ask the operator to approve it, then invite again.",
+            );
           else if (result?.status === 429)
             setError(
               "This household has reached the hourly invitation limit. Try again later.",

@@ -1,0 +1,48 @@
+# 004 T022 / research R3. TLS, security headers, a filtered access log and
+# the blue/green upstream that deploy.sh writes to /etc/caddy/upstream.caddy.
+# Caddy never caches responses. Next sets Cache-Control on private pages.
+{
+	email {$ACME_EMAIL}
+	admin localhost:2019
+	# Only the local Compose test changes these (tests/deploy/).
+	http_port {$CADDY_HTTP_PORT:80}
+	https_port {$CADDY_HTTPS_PORT:443}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		-Server
+		-X-Powered-By
+	}
+
+	# reverse_proxy to the active color. Caddy sets X-Forwarded-Proto and keeps Host.
+	import /etc/caddy/upstream.caddy
+
+	# FR-022: never record query strings (sign-in codes), cookies, auth
+	# headers or referrers, and keep only a /16 (IPv4) or /32 (IPv6) prefix.
+	log {
+		output file /data/logs/access.log {
+			roll_size 10MiB
+			roll_keep 10
+			roll_keep_for 720h
+		}
+		format filter {
+			request>uri regexp \?.*$ ""
+			request>headers>Cookie delete
+			request>headers>Authorization delete
+			request>headers>Referer delete
+			resp_headers>Set-Cookie delete
+			resp_headers>Location regexp \?.*$ ""
+			request>remote_ip ip_mask 16 32
+			request>client_ip ip_mask 16 32
+			wrap json
+		}
+	}
+}

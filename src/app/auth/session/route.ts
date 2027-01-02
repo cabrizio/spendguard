@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isConfigured } from "@/lib/supabase/config";
 import { expectedOrigin, isSameOrigin } from "@/lib/origin";
+import { signInStatus } from "@/lib/auth/sign-in-outcome";
 import { routeClient } from "@/lib/supabase/server";
 
 function failure(status: number) {
@@ -52,10 +53,8 @@ export async function POST(request: NextRequest) {
       email,
       options: { emailRedirectTo: origin + "/auth/callback" },
     });
-    if (error && (error.status === 429 || !error.status || error.status >= 500))
-      return failure(503);
     // Keep account-specific provider responses indistinguishable.
-    return response;
+    return signInStatus(error) === 204 ? response : failure(503);
   } catch {
     return failure(503);
   }

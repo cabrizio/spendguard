@@ -9,9 +9,11 @@ Use synthetic data everywhere. Production data never leaves the EU.
 
 - Node 24, Docker with Compose and buildx, the local Supabase stack
   (`npm run db:start`) and Python Playwright as for `test:live`.
-- For C–F: a Hetzner server, a domain with DNS access, a Supabase project in
-  Frankfurt, a Resend account with the domain verified, a Hetzner Storage
-  Box, a Healthchecks.io project and a Tailscale tailnet. For the rehearsal,
+- For C–F: a Google Cloud project with a Compute Engine VM in
+  `europe-west3`, a domain with DNS access (or `<ip>.sslip.io` for the
+  rehearsal), a Supabase project in Frankfurt, a Resend account with the
+  domain verified, a Cloud Storage bucket in `europe-west3` and a
+  Healthchecks.io project. For the rehearsal,
   use a throwaway server and a temporary Supabase project.
 
 ## A. Release image
@@ -52,7 +54,7 @@ Run `tests/deploy/` with Compose, Caddy `tls internal` and the image from A.
 
 Follow `docs/runbook.md` → *Provision a server* on the throwaway server first.
 
-1. From an empty Hetzner project, time the runbook until `https://<domain>`
+1. From an empty Google Cloud project, time the runbook until `https://<domain>`
    serves the demo. Target under 60 minutes (SC-001).
 2. From outside the tailnet, `nc -z <server-ip> 22` fails. Only 80 and 443
    answer.
@@ -99,7 +101,7 @@ Follow `docs/runbook.md` → *Provision a server* on the throwaway server first.
    the dump includes roles, schema and the `auth` and `public` data. If not,
    stop and record the plan exception.
 2. `backup.sh --tag daily` prints a snapshot ID. `restic snapshots` lists it
-   on the Storage Box.
+   in the Cloud Storage bucket.
 3. `restore-check.sh` reports matching counts and household digests.
    Healthchecks.io shows the ping.
 4. Corrupt one synthetic row in the restored copy and rerun the comparison:

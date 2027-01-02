@@ -8,17 +8,25 @@ Design rationale is in [research](../research.md).
 ```text
 /opt/spendguard/
   compose.yaml          from deploy/compose.yaml
-  Caddyfile             from deploy/Caddyfile, domain substituted
+  Caddyfile             from deploy/Caddyfile (DOMAIN comes from server.env)
+  server.env            DOMAIN, ACME_EMAIL, IMAGE, 0600 deploy:deploy
   app.env               runtime settings, 0600 deploy:deploy
+  probe.env             DOMAIN, PROBE_PING_URL, 0600 deploy:deploy
   backup.env            backup role URL, restic password and repository, ping URLs, 0600 root
   bin/                  deploy.sh, backup.sh, restore-check.sh, probe.sh
   state/active          blue | green
+  state/colors.env      BLUE_TAG, GREEN_TAG for Compose
+  state/upstream.caddy  reverse_proxy to the active color (rewritten in place)
   state/releases        current tag first, then up to four previous tags
   state/deploy.lock     flock target
 /etc/systemd/system/    spendguard-backup.timer, -restore-check.timer, -probe.timer
 ```
 
-Network: inbound TCP 80 and 443 from the internet; SSH only on `tailscale0`.
+Network: inbound TCP 80 and 443 (and UDP 443) from the internet; SSH only
+from Identity-Aware Proxy (35.235.240.0/20), enforced by the VPC firewall and
+`ufw`. Users: `ops` (the operator, full sudo) and `deploy` (the
+pipeline, Docker plus `sudo bin/backup.sh` only). App containers publish no
+ports and reach the internet only outbound (Supabase, Resend).
 
 ## `deploy.sh <tag>`
 
@@ -29,7 +37,8 @@ Network: inbound TCP 80 and 443 from the internet; SSH only on `tailscale0`.
 4. Writes the Caddy upstream for that color and runs `caddy reload`.
    Verifies `https://$DOMAIN/health` reports `<tag>` through the proxy.
 5. Stops the previous color after a 15 s drain. Updates `state/active` and
-   `state/releases`. Removes images not in `state/releases`.
+   `state/releases`. Removes the image of a release only when it drops out of
+   the last five.
 
 Exit 0 on success. Any failure before step 4 leaves the old color serving
 and exits 1 with the failing step. `deploy.sh --rollback` deploys the second
@@ -63,7 +72,7 @@ expiry, checks disk use of `/`. Pings success, or `fail` with a short reason:
 | --- | --- | --- | --- |
 | `ci.yml` | pull request | none | none |
 | `release.yml` | push to `main` | `GITHUB_TOKEN` (packages: write) | none |
-| `deploy.yml` | manual with `tag`, `production` environment with required reviewer, `concurrency: production` | `SUPABASE_DB_URL` (postgres, session pooler), `SUPABASE_SERVICE_ROLE_KEY` (smoke only), `TS_OAUTH_CLIENT_ID`/`SECRET`, `DEPLOY_SSH_KEY`, `DOMAIN` | `sudo bin/backup.sh --tag pre-migration`, `bin/deploy.sh <tag>`, on smoke failure `bin/deploy.sh --rollback` |
+| `deploy.yml` | manual with `tag`, `production` environment with required reviewer, `concurrency: production` | `SUPABASE_DB_URL` (postgres, session pooler), `SUPABASE_SERVICE_ROLE_KEY` (smoke only), `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT` (IAP tunnel only), `DEPLOY_SSH_KEY`, `DOMAIN` | `sudo bin/backup.sh --tag pre-migration`, `bin/deploy.sh <tag>`, on smoke failure `bin/deploy.sh --rollback` |
 
 The server's GHCR pull token is read-only and scoped to the package.
 

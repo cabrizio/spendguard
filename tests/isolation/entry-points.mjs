@@ -330,6 +330,11 @@ export const functions = {
       token_digest: "b".repeat(64),
     }),
   },
+  // 004 FR-010: owner-only; reveals only whether an address is approved.
+  "public.invitee_is_approved(target uuid, recipient text)": {
+    mixes: false,
+    args: ({ target }) => ({ target, recipient: "probe@example.test" }),
+  },
   "public.revoke_invitation(target uuid, invitation_id uuid)": {
     mixes: true,
     args: ({ target, ids }) => ({ target, invitation_id: ids.invitation }),

@@ -1,0 +1,13 @@
+[Unit]
+Description=SpendGuard public health, certificate and disk probe
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=deploy
+ExecStart=/opt/spendguard/bin/probe.sh
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true

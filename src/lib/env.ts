@@ -30,6 +30,9 @@ export const publishableKey = () =>
   read(process.env, "SUPABASE_PUBLISHABLE_KEY");
 export const appOrigin = () => read(process.env, "APP_ORIGIN");
 export const isLocalSupabase = () => supabaseUrl() === LOCAL_SUPABASE_URL;
+// 004 FR-010: anything but `approved` keeps today's open behavior.
+export const approvedAddressesOnly = () =>
+  read(process.env, "SIGNUP_MODE") === "approved";
 
 export function checkSettings(
   env: Env = process.env,

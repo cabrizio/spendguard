@@ -131,8 +131,9 @@ and [pricing](https://supabase.com/pricing).
   following Supabase's documented CLI backup and restore procedure.
 - The same run records per-table row counts and a SHA-256 digest of each
   household's account total, sorted by household ID. Amounts are not stored.
-- `restic backup --stdin` encrypts and uploads to a Hetzner Storage Box
-  (BX11, about €3.20/month, EU location) over SFTP. `restic forget --keep-daily
+- `restic backup --stdin` encrypts and uploads to a Cloud Storage bucket in
+  `europe-west3` ([R12](#r12--google-cloud-instead-of-hetzner-2027-01-02);
+  first planned as a Hetzner Storage Box over SFTP). `restic forget --keep-daily
   14 --keep-weekly 4 --prune` applies retention, then `restic check`.
 - Daily at 02:30 Europe/Berlin and on demand before every migration.
 - Weekly, a restore check starts a disposable `supabase/postgres` container
@@ -171,10 +172,10 @@ data outside the EU.
   `concurrency: production` to block parallel runs. Steps:
   1. Rehearse: start a disposable local Supabase stack, apply every
      migration, run `test:live` and the N-1 compatibility check (R7).
-  2. List pending production migrations with `supabase db push --dry-run`.
+  2. List pending production migrations with `supabase db push --db-url … --dry-run`.
   3. Back up: trigger the backup service on the server over SSH and wait
      for a verified snapshot ID.
-  4. Migrate: `supabase db push` against the session pooler.
+  4. Migrate: `supabase db push --db-url` against the session pooler.
   5. Roll out: run the deploy script on the server.
   6. Smoke (R8). On failure, roll back the app to the previous tag.
 
@@ -220,6 +221,10 @@ If that is unacceptable, steps 1–2 alone still detect a broken release,
 but not a broken authenticated write path.
 
 ## R9 — Server access and hardening (FR-008)
+
+**Superseded in part by [R12](#r12--google-cloud-instead-of-hetzner-2027-01-02)**:
+Identity-Aware Proxy and the VPC firewall replace Tailscale and the Hetzner
+firewall.
 
 **Decision** Provision with a committed `cloud-init` file: a `deploy` user,
 Docker Engine, Tailscale, `unattended-upgrades` with automatic reboot at
@@ -268,13 +273,61 @@ the origin from the request could reject valid same-origin posts or build
 `http://` sign-in redirects. A single configured origin also guarantees that
 production emails never link elsewhere.
 
+## R12 — Google Cloud instead of Hetzner (2027-01-02)
+
+**Decision** The operator chose Google Cloud. This supersedes the Hetzner and
+Tailscale parts of R5, R9 and the cost table. Everything else stands: the
+image, Caddy, Compose, `deploy.sh`, the probe and the pipeline design.
+
+- **Server**: one Compute Engine **e2-small** (2 shared vCPU, 2 GB) in
+  `europe-west3-a`, Ubuntu 24.04 LTS, 20 GB balanced disk, static external IP,
+  Shielded VM, deletion protection, network tag `spendguard`. E2 is amd64
+  only; GCP's ARM machines (C4A) start larger and cost more. Peak memory is
+  two app containers during a switch plus Caddy, about 1–1.3 GB.
+- **Identity**: a dedicated service account `spendguard-vm` with only
+  `roles/logging.logWriter` and `roles/monitoring.metricWriter`, plus object
+  access on the backup bucket alone (Phase 5).
+- **Access (replaces Tailscale)**: SSH only through Identity-Aware Proxy TCP
+  forwarding. The VPC firewall allows TCP 22 only from `35.235.240.0/20`
+  and `ufw` repeats the rule on the VM. The default world-open SSH and RDP
+  rules are deleted. OS Login is off and project-wide SSH keys are blocked,
+  so only the cloud-init `ops` key and, later, the pipeline's `deploy` key
+  work. CI authenticates with Workload Identity Federation, so no
+  long-lived Google key is stored in GitHub, then uses an IAP tunnel.
+- **Backups (replaces the Storage Box)**: a Cloud Storage bucket in
+  `europe-west3` with uniform access, public access prevention and a
+  retention policy, written by restic's `gs:` backend with the VM's service
+  account. Verify in T031 that restic uses the metadata-server credentials;
+  otherwise use a key-less token from `gcloud auth print-access-token`.
+- **Address**: no domain yet, so the rehearsal uses `34-141-13-186.sslip.io`,
+  which resolves to the static IP. If Let's Encrypt rate-limits the shared
+  name, use `34-141-13-186.nip.io`. Switching to a real domain changes only
+  `DOMAIN`, `APP_ORIGIN`, `MAIL_FROM` and the two Supabase URLs.
+- **Monitoring**: Healthchecks.io stays (free, EU-operated, already wired into
+  the probe). Cloud Monitoring uptime checks are an optional second probe.
+
+**Verified 2027-01-02** on the created VM over IAP: cloud-init finished
+without errors; `ufw` allows 80, 443 and 22 from the IAP range only; sshd
+refuses passwords and root and allows only `ops` and `deploy`; Docker
+29.10.2 logs to journald for 30 days; port 22 times out from the internet.
+
+**Alternatives** Cloud Run would remove the VM, Caddy and patching and cost
+less at this traffic, but discards the tested Phase 4 design, logs full
+request URLs (sign-in codes) unless excluded, may miss the two-second target
+on cold starts and needs a custom-domain check in Frankfurt.
+
 ## Costs (SC-008)
 
-| Item | Monthly estimate (excl. VAT) |
-| --- | ---: |
-| Hetzner CAX11 or comparable small server, EU | about €4–5 |
-| Hetzner Storage Box BX11 | about €3.20 |
-| Supabase Free, Healthchecks.io free, Tailscale personal, Resend free tier, GHCR | €0 |
-| **Total** | **about €8** |
+Google Cloud, from 2027-01-02 ([R12](#r12--google-cloud-instead-of-hetzner-2027-01-02)):
 
-The domain is excluded. Re-check prices before ordering.
+| Item | Monthly estimate |
+| --- | ---: |
+| e2-small in `europe-west3`, with sustained-use discount | check the pricing calculator; third-party trackers disagree |
+| Static external IPv4 in use | about $3–4 |
+| 20 GB balanced persistent disk | about $2–3 |
+| Cloud Storage for backups (well under 1 GB), operations and egress | under $1 |
+| Supabase Free, Healthchecks.io free, Resend free tier, GHCR, IAP | $0 |
+
+SC-008 was raised to €40 to cover the VM. Confirm the VM price on the first
+invoice. The domain is excluded. The Hetzner estimate (about €8) is kept in
+git history.

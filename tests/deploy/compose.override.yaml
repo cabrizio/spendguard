@@ -1,0 +1,21 @@
+# Local Compose test only (tests/deploy/compose.test.mjs). Every service joins
+# the Docker host network so the apps reach the local Supabase stack at exactly
+# 127.0.0.1:54321 on macOS and Linux alike. Production never uses this file.
+services:
+  caddy:
+    network_mode: host
+    ports: !reset []
+    networks: !reset null
+    environment:
+      CADDY_HTTP_PORT: "8080"
+      CADDY_HTTPS_PORT: "8443"
+  app-blue:
+    network_mode: host
+    networks: !reset null
+    environment:
+      PORT: "3001"
+  app-green:
+    network_mode: host
+    networks: !reset null
+    environment:
+      PORT: "3002"

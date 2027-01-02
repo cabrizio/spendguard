@@ -30,6 +30,18 @@ by anyone who prefers to run SpendGuard elsewhere.
 - Q: Is a staging environment needed? → A: Not yet. Releases are verified
   locally, and backups plus image rollback provide the way back.
 
+### Session 2027-01-02
+
+- Q: Which provider hosts the server? → A: Google Cloud instead of Hetzner:
+  one Compute Engine e2-small VM in `europe-west3` (Frankfurt), the same
+  city as the Supabase project. SSH goes through Identity-Aware Proxy instead
+  of Tailscale, and backups go to a Cloud Storage bucket in the same region.
+  Cloud Run was considered and set aside to keep the tested VM design.
+- Q: Which address does the first instance use? → A: No domain yet. The
+  rehearsal runs at `34-141-13-186.sslip.io`, which resolves to the VM's
+  static IP. Emails to people other than the operator need a domain
+  verified with the email provider, so family addresses wait for it.
+
 ## User Scenarios & Testing
 
 ### User Story 1 — Use SpendGuard at a public address (P1)
@@ -210,8 +222,8 @@ Delete the temporary project afterwards.
 
 **Hosted instance**
 
-- **FR-006 (US1)** Production runs on one Hetzner server in an EU location
-  with a database project in an EU region. Household data, backups and logs
+- **FR-006 (US1)** Production runs on one Google Compute Engine VM in
+  `europe-west3` (Frankfurt) with a database project in an EU region. Household data, backups and logs
   stay in the EU.
 - **FR-007 (US1)** The public address serves only HTTPS with automatically
   renewed certificates, redirects HTTP to HTTPS and sends standard security
@@ -323,8 +335,9 @@ Delete the temporary project afterwards.
 - **SC-007** A scan of the published image, logs from a full journey and
   the browser's downloaded files reveals no secret, elevated key, sign-in
   code or invitation token.
-- **SC-008** Hosting, backup storage and monitoring cost under €15 per month
-  in total, excluding the domain, using the free database tier.
+- **SC-008** Hosting, backup storage and monitoring cost under €40 per month
+  in total, excluding the domain, using the free database tier. (Revised
+  from €15 with the move from Hetzner to Google Cloud on 2027-01-02.)
 
 ## Assumptions
 
@@ -333,7 +346,8 @@ release and changes no household behavior other than the approved-address
 check. It follows the [architecture](../../docs/architecture.md): one
 application deployment and one database project per environment.
 
-- The operator buys the Hetzner server, a domain and an email-sending account.
+- The operator provides the Google Cloud project, a domain and an
+  email-sending account.
   The server keeps no household data, so the provider's own server backups
   are unnecessary.
 - The expected scale is tens of households, so one server is enough.

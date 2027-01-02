@@ -15,7 +15,8 @@ domain verified. SpendGuard stores no data in the container.
 
 1. Create a project in the region where your households' data should live.
 2. Apply the migrations from this repository at the release's commit:
-   `npx supabase link --project-ref <ref>` then `npx supabase db push`.
+   `npx supabase link --project-ref <ref>` then `npx supabase db push --linked`
+   (without `--linked` the CLI targets a local stack).
 3. **Authentication → URL configuration**: set the site URL to your public
    address, and allow only `https://<your-domain>/auth/callback` as a redirect.
 4. **Authentication → Emails → SMTP**: send through Resend's SMTP service with
@@ -96,4 +97,4 @@ set the settings as environment variables or Secret Manager references, set
 `APP_ORIGIN` to the service or custom-domain URL, use `/health` as the startup
 probe and allow at least 512 MiB of memory. Azure Container Apps and AWS App
 Runner work the same way. These notes are guidance; the maintained deployment
-is the Hetzner setup in [the runbook](runbook.md).
+is the Google Cloud setup in [the runbook](runbook.md).

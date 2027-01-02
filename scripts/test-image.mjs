@@ -68,43 +68,43 @@ assert.notEqual(busy.status, 0, "Stop the app on port 3000 first.");
 // container's network namespace that forwards those ports to the host.
 const linux = process.platform === "linux";
 const relay = `${name}-relay`;
-spawnSync("docker", ["rm", "-f", relay], { stdio: "ignore" });
-docker(
-  "run",
-  "-d",
-  "--name",
-  name,
-  ...(linux ? ["--network", "host"] : ["-p", "127.0.0.1:3000:3000"]),
-  "--read-only",
-  "--tmpfs",
-  "/tmp:rw,size=64m",
-  "--user",
-  "1000:1000",
-  "--cap-drop",
-  "ALL",
-  "--security-opt",
-  "no-new-privileges",
-  ...Object.entries({ ...settings, PORT: "3000" }).flatMap(([k, v]) => [
-    "-e",
-    `${k}=${v}`,
-  ]),
-  image,
-);
-if (!linux)
+function start(extra = {}) {
+  spawnSync("docker", ["rm", "-f", relay, name], { stdio: "ignore" });
   docker(
     "run",
     "-d",
     "--name",
-    relay,
-    "--network",
-    `container:${name}`,
+    name,
+    ...(linux ? ["--network", "host"] : ["-p", "127.0.0.1:3000:3000"]),
+    "--read-only",
+    "--tmpfs",
+    "/tmp:rw,size=64m",
     "--user",
     "1000:1000",
-    "--entrypoint",
-    "node",
+    "--cap-drop",
+    "ALL",
+    "--security-opt",
+    "no-new-privileges",
+    ...Object.entries({ ...settings, PORT: "3000", ...extra }).flatMap(
+      ([k, v]) => ["-e", `${k}=${v}`],
+    ),
     image,
-    "-e",
-    `const net = require("node:net");
+  );
+  if (!linux)
+    docker(
+      "run",
+      "-d",
+      "--name",
+      relay,
+      "--network",
+      `container:${name}`,
+      "--user",
+      "1000:1000",
+      "--entrypoint",
+      "node",
+      image,
+      "-e",
+      `const net = require("node:net");
 for (const port of [54321, 54324])
   net.createServer((c) => {
     const u = net.connect(port, "host.docker.internal");
@@ -112,10 +112,10 @@ for (const port of [54321, 54324])
     u.on("error", () => c.destroy());
     c.on("error", () => u.destroy());
   }).listen(port, "127.0.0.1");`,
-  );
+    );
+}
 
-let failed = false;
-try {
+async function ready() {
   let health;
   for (let i = 0; i < 60; i++) {
     health = await fetch("http://127.0.0.1:3000/health").catch(() => null);
@@ -123,6 +123,13 @@ try {
     await new Promise((r) => setTimeout(r, 1000));
   }
   assert.equal(health?.status, 200, "the image never became ready");
+  return health;
+}
+
+let failed = false;
+try {
+  start();
+  const health = await ready();
   assert.equal(health.headers.get("cache-control"), "no-store");
   assert.deepEqual(await health.json(), {
     status: "ready",
@@ -146,6 +153,14 @@ try {
       env: { ...process.env, PRIVACY_LOG: log },
     });
     assert.equal(privacy.status, 0, "privacy audit failed on container logs");
+
+    // 004 FR-010: the same image in approved-addresses mode.
+    start({ SIGNUP_MODE: "approved" });
+    await ready();
+    const approved = spawnSync("npm", ["run", "test:approved"], {
+      stdio: "inherit",
+    });
+    assert.equal(approved.status, 0, "test:approved failed against the image");
   }
 } catch (error) {
   failed = true;

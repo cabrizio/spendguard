@@ -623,6 +623,10 @@ export type Database = {
         }[];
       };
       import_matches: { Args: { query: Json; target: string }; Returns: Json };
+      invitee_is_approved: {
+        Args: { recipient: string; target: string };
+        Returns: boolean;
+      };
       issue_invitation: {
         Args: { recipient: string; target: string; token_digest: string };
         Returns: string;

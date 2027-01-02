@@ -1,0 +1,66 @@
+# 004 T023 / contracts/operations.md#server-layout. Installed as
+# /opt/spendguard/compose.yaml. deploy.sh is the only thing that starts or
+# stops the app colors. Variables come from server.env (DOMAIN, ACME_EMAIL,
+# IMAGE) and state/colors.env (BLUE_TAG, GREEN_TAG), never from this file.
+name: spendguard
+
+x-app: &app
+  env_file: app.env
+  read_only: true
+  tmpfs:
+    - /tmp:rw,size=64m
+  user: "1000:1000"
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  init: true
+  restart: unless-stopped
+  stop_grace_period: 20s
+  networks: [edge]
+  # No published ports: only Caddy reaches the app.
+  logging:
+    driver: ${LOG_DRIVER:-journald}
+    options:
+      tag: "{{.Name}}"
+
+services:
+  caddy:
+    image: caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,size=16m
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: [no-new-privileges:true]
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in server.env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in server.env}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./state/upstream.caddy:/etc/caddy/upstream.caddy:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [edge]
+    logging:
+      driver: ${LOG_DRIVER:-journald}
+      options:
+        tag: "{{.Name}}"
+
+  app-blue:
+    <<: *app
+    image: ${IMAGE:-ghcr.io/cabrizio/spendguard}:${BLUE_TAG:-unset}
+
+  app-green:
+    <<: *app
+    image: ${IMAGE:-ghcr.io/cabrizio/spendguard}:${GREEN_TAG:-unset}
+
+networks:
+  edge: {}
+
+volumes:
+  caddy_data: {}
+  caddy_config: {}

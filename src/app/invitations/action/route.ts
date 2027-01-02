@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isUuid } from "@/lib/budget";
 import { isConfigured } from "@/lib/supabase/config";
 import { isSameOrigin, secureCookies } from "@/lib/origin";
+import { approvedAddressesOnly } from "@/lib/env";
 import { recordDenial } from "@/lib/security/guard";
 import { routeClient } from "@/lib/supabase/server";
 import { invitationCookie, confirmationId } from "../cookie";
@@ -190,6 +191,16 @@ export async function POST(request: NextRequest) {
       !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(recipient)
     )
       return reply(400);
+    // 004 FR-010: only the operator approves addresses. Say so before sending
+    // an invitation the recipient could never accept.
+    if (approvedAddressesOnly()) {
+      const { data: approved, error } = await client.rpc(
+        "invitee_is_approved",
+        { target, recipient },
+      );
+      if (error) return failure(error.code, client);
+      if (!approved) return json(422, { error: "not_approved" });
+    }
     const send = invitationMailer();
     if (!send) return reply(503);
     const token = randomBytes(32).toString("hex");

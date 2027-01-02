@@ -56,7 +56,9 @@
     "test:privacy": "node tests/auth/privacy-audit.mjs",
     "test:timings": "node tests/auth/release-timings.mjs",
     "image:scan": "bash scripts/scan-image.sh",
-    "test:image": "node scripts/test-image.mjs"
+    "test:image": "node scripts/test-image.mjs",
+    "test:approved": "python3 -B scripts/run-browser.py tests/auth/approved_addresses.py",
+    "test:deploy": "node --test tests/deploy/compose.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^6.0.0",

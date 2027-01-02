@@ -6,13 +6,13 @@
 ## Summary
 
 Package SpendGuard as one multi-arch container image configured entirely at
-start-up, and run it on a single Hetzner server behind Caddy, with a
+start-up, and run it on a single Compute Engine VM in Frankfurt behind Caddy, with a
 Supabase Cloud Free project in Frankfurt. Releases are built on merge to
 `main` and deployed only by an approved GitHub Actions run. Each run
 rehearses migrations on a disposable stack, takes an encrypted backup on the
 server, migrates, switches traffic blue/green after a health check and
 smoke-tests production. Only email addresses the operator approves in
-Supabase can create accounts. Nightly restic backups to a Hetzner Storage Box,
+Supabase can create accounts. Nightly restic backups to a Cloud Storage bucket,
 weekly automatic restore checks and Healthchecks.io heartbeats replace the
 managed backups and monitoring the free tier lacks.
 
@@ -24,9 +24,9 @@ for invitations. Household behavior is otherwise unchanged.
 
 | Area | Decision |
 | --- | --- |
-| Language and platform | Node 24, strict TypeScript 5.9, Next.js 16 App Router with `output: "standalone"`. Server: Ubuntu 24.04 LTS on a Hetzner Cloud server in Nuremberg or Falkenstein, arm64 or amd64. |
-| Dependencies | Docker Engine with Compose, Caddy 2 (pinned digest), Supabase CLI (version from `package.json`), restic, Tailscale, GitHub Actions and GHCR, Healthchecks.io, Resend for SMTP and invitation mail. No new npm runtime dependencies. |
-| Storage | Supabase Cloud Free project in `eu-central-1` (Frankfurt). Two new migrations: `health_check()` and `invitee_is_approved()`. Encrypted restic repository on a Hetzner Storage Box. The server holds no household data. |
+| Language and platform | Node 24, strict TypeScript 5.9, Next.js 16 App Router with `output: "standalone"`. Server: Ubuntu 24.04 LTS on a Compute Engine e2-small (amd64) in `europe-west3-a`, static IP, Shielded VM ([R12](research.md#r12--google-cloud-instead-of-hetzner-2027-01-02)). |
+| Dependencies | Docker Engine with Compose, Caddy 2 (pinned digest), Supabase CLI (version from `package.json`), restic, Identity-Aware Proxy for SSH, Workload Identity Federation for CI, GitHub Actions and GHCR, Healthchecks.io, Resend for SMTP and invitation mail. No new npm runtime dependencies. |
+| Storage | Supabase Cloud Free project in `eu-central-1` (Frankfurt). Two new migrations: `health_check()` and `invitee_is_approved()`. Encrypted restic repository in a Cloud Storage bucket in `europe-west3`. The server holds no household data. |
 | Testing | Existing `npm run check` and `test:live`. New: Node tests for configuration validation and the origin rules; a Compose test with Caddy `tls internal` for headers, log filtering and blue/green switch; image scan for secrets; restore check; smoke script. |
 | Performance | Households page under 2 s for 95% of EU visits. Deploy under 20 minutes from approval. One small server handles tens of households. |
 | Scope | One production environment, one server, one database project. No staging, Kubernetes, IaC for public clouds, open sign-up or billing. |
@@ -128,7 +128,7 @@ runs without a verified backup.
 ## Rollout and recovery
 
 1. Build and test everything against the local stack and a Compose test.
-   Rehearse the runbook end to end on a throwaway Hetzner server with a
+   Rehearse the runbook end to end on a throwaway VM with a
    temporary Supabase project, then delete both.
 2. Create the production Supabase project in Frankfurt, apply migrations,
    disable sign-up, configure Resend SMTP and the redirect allow-list.

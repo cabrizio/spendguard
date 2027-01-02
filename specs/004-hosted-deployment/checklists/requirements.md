@@ -31,7 +31,7 @@
 
 ## Notes
 
-- Hetzner, Supabase Cloud and a container image are user decisions recorded
+- Google Cloud (first Hetzner), Supabase Cloud and a container image are user decisions recorded
   in Clarifications, not implementation choices. Proxy, CI, registry and
   backup tooling are left to the plan.
 - Resolved 2026-12-31: approved addresses only (FR-010), free database tier

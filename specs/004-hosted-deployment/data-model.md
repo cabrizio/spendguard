@@ -40,7 +40,7 @@ an owner gets `42501`.
 | Environment settings | `/opt/spendguard/app.env` on the server, mode 0600, owner `deploy` | see [runtime contract](contracts/runtime.md#settings) | Never in the image or repository. Rotated per runbook. |
 | Deployment state | `/opt/spendguard/state/` | `active` (blue or green), `current` tag, `previous` tags (last five), lock file | Written only by `deploy.sh` under `flock`. |
 | Deployment record | GitHub Actions run | approver, tag, rehearsal result, backup snapshot ID, migration list, health and smoke result | Retained by GitHub for 90 days. |
-| Backup snapshot | restic repository on Storage Box | snapshot ID, time, tags `daily` or `pre-migration`, files `roles.sql`, `schema.sql`, `data.sql`, `manifest.json` | Encrypted. Keep 14 daily and 4 weekly. |
+| Backup snapshot | restic repository in a Cloud Storage bucket (`europe-west3`) | snapshot ID, time, tags `daily` or `pre-migration`, files `roles.sql`, `schema.sql`, `data.sql`, `manifest.json` | Encrypted. Keep 14 daily and 4 weekly. |
 | Backup manifest | inside each snapshot | Postgres version, per-table row counts, SHA-256 per household of `household_id:total_cents` sorted by ID | Contains no amounts, names or emails. |
 | Restore check result | Healthchecks.io ping + journal | snapshot ID, counts match, digests match, duration | A mismatch pings `/fail`. |
 | Approved address | Supabase Auth user | email, invited at, confirmed at, banned until | Managed in the dashboard. Ban, never delete. |
