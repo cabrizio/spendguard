@@ -10,7 +10,7 @@ import {
   createVaultStore,
   type VaultScope,
 } from "@/components/use-vault-snapshot";
-import { money } from "@/lib/budget";
+import { useMoney } from "@/components/household-currency";
 import type { VaultSnapshot } from "@/lib/supabase/vaults";
 import { VaultDetail } from "./vault-detail";
 import { VaultForm } from "./vault-form";
@@ -33,6 +33,7 @@ export function VaultsView(props: Props) {
 }
 
 function View({ scope, householdName, initial }: Props) {
+  const money = useMoney().format;
   const router = useRouter();
   const [store] = useState(() =>
     createVaultStore(scope, initial, () => router.refresh()),

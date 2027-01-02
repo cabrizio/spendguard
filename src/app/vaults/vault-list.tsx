@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { money } from "@/lib/budget";
+import { useMoney } from "@/components/household-currency";
 import type { Vault } from "@/lib/cash-flow/vault-snapshot";
 import { categoryLabel } from "./vault-form";
 
@@ -21,6 +21,7 @@ function Progress({ vault }: { vault: Vault }) {
 }
 
 function Card({ vault, href }: { vault: Vault; href: string }) {
+  const money = useMoney().format;
   const status = vault.reached
     ? "Goal reached"
     : vault.targetPassed

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAccountSnapshot } from "@/components/use-account-snapshot";
-import { money } from "@/lib/budget";
+import { useMoney } from "@/components/household-currency";
 import type { CashForecast } from "@/lib/cash-flow/snapshot";
 import { CashDialog } from "./cash-dialog";
 
@@ -27,10 +27,6 @@ const monthName = (month: string) =>
 const longDate = (date: string) =>
   dayFormat.format(new Date(date + "T00:00:00Z"));
 
-function signed(cents: string) {
-  return BigInt(cents) > 0n ? "+" + money(cents) : money(cents);
-}
-
 function list(names: string[]) {
   return names.length < 3
     ? names.join(" and ")
@@ -41,11 +37,11 @@ function list(names: string[]) {
 function Row({
   label,
   value,
-  format = money,
+  format,
 }: {
   label: string;
   value: Estimate;
-  format?: (cents: string) => string;
+  format: (cents: string) => string;
 }) {
   return (
     <div className="min-w-0">
@@ -59,6 +55,9 @@ function Row({
 
 export function Forecast({ owner }: { owner: boolean }) {
   const { snapshot } = useAccountSnapshot();
+  const money = useMoney();
+  // Spec 003: net change always shows its sign, in the household currency.
+  const signed = (cents: string) => money.format(cents, { sign: "always" });
   // Keep the version the owner saw. A remote change must not replace it.
   const [draft, setDraft] = useState<Expectation | null>(null);
   const forecast = snapshot?.forecast;
@@ -100,7 +99,9 @@ export function Forecast({ owner }: { owner: boolean }) {
           >
             <span>{monthName(source.month)}</span>
             <span className="font-semibold">
-              {source.cents === null ? "Incomplete" : money(source.cents)}
+              {source.cents === null
+                ? "Incomplete"
+                : money.format(source.cents)}
             </span>
           </li>
         ))}
@@ -115,25 +116,45 @@ export function Forecast({ owner }: { owner: boolean }) {
       )}
 
       <dl className="mt-5 grid grid-cols-2 gap-4 border-t pt-5 sm:grid-cols-3">
-        <Row label="Estimated spending" value={forecast.spending} />
+        <Row
+          label="Estimated spending"
+          value={forecast.spending}
+          format={money.format}
+        />
         <Row label="Net change" value={forecast.net} format={signed} />
-        <Row label="Salary still due" value={forecast.salaryDue} />
-        <Row label="Spending still to come" value={forecast.spendingLeft} />
-        <Row label="Estimated opening balance" value={forecast.opening} />
-        <Row label="Estimated closing balance" value={forecast.closing} />
+        <Row
+          label="Salary still due"
+          value={forecast.salaryDue}
+          format={money.format}
+        />
+        <Row
+          label="Spending still to come"
+          value={forecast.spendingLeft}
+          format={money.format}
+        />
+        <Row
+          label="Estimated opening balance"
+          value={forecast.opening}
+          format={money.format}
+        />
+        <Row
+          label="Estimated closing balance"
+          value={forecast.closing}
+          format={money.format}
+        />
       </dl>
       {closing !== null && BigInt(closing) < 0n && (
         <p role="note" className="mt-3 font-semibold text-destructive">
-          Projected shortfall of {money(closing.slice(1))} by{" "}
+          Projected shortfall of {money.format(closing.slice(1))} by{" "}
           {longDate(target.end)}.
         </p>
       )}
       <p className="mt-3 text-sm text-muted-foreground">
         Estimated spending averages{" "}
         {list(sources.map((s) => monthName(s.month)))}. So far in{" "}
-        {monthName(current.month)}: {money(actuals.salaryCents)} salary received
-        and {money(actuals.expensesCents)} spent. Extra income is already in the
-        account and is not expected to repeat.
+        {monthName(current.month)}: {money.format(actuals.salaryCents)} salary
+        received and {money.format(actuals.expensesCents)} spent. Extra income
+        is already in the account and is not expected to repeat.
       </p>
 
       <h3 className="mt-5 border-t pt-4 text-sm font-semibold">
@@ -148,7 +169,7 @@ export function Forecast({ owner }: { owner: boolean }) {
             <span>
               {monthName(entry.month)} ·{" "}
               <strong>
-                {entry.cents === null ? "Not set" : money(entry.cents)}
+                {entry.cents === null ? "Not set" : money.format(entry.cents)}
               </strong>
             </span>
             {owner && (
@@ -171,7 +192,7 @@ export function Forecast({ owner }: { owner: boolean }) {
           Expected salary for {list(unset.map((e) => monthName(e.month)))} is
           not set.{" "}
           {owner
-            ? "Add it to complete the forecast. $0.00 is a valid estimate."
+            ? `Add it to complete the forecast. ${money.format(0)} is a valid estimate.`
             : "The household owner can add it."}
         </p>
       )}

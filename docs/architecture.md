@@ -214,6 +214,7 @@ outputs as exact cent strings. Assumptions:
 | `npm test` | PGlite migrations, policies, adapters, forecast arithmetic and upgrade rehearsal |
 | `npm run db:check` | Local services, anonymous denial and missing migrations in the shared volume |
 | `npm run test:forecast` | `setExpectation`, forecast snapshots and two browsers |
+| `npm run test:currency` | Spec 003 EUR journeys in two browsers |
 | `npm run test:authorization` | Live Data API isolation for every 001 and 002 read and write |
 | `npm run test:accessibility` | Keyboard walkthrough and axe WCAG 2.2 AA scans at 1280 and 320 pixels |
 | `npm run test:live` | Every live suite against `npm run dev:local` |
@@ -284,6 +285,64 @@ sends them every 30 seconds through `pg_net`, reading the provider settings
 from Supabase Vault, so a failed request cannot skip an alert and no mail key
 sits in request handlers. Invitations are limited to 10 per household per day.
 Five failed redemptions in 15 minutes block that person for 15 minutes.
+
+## Household currency (feature 003)
+
+Each household has one currency, USD or EUR, chosen at creation and fixed
+for good ([spec](../specs/003-household-currency/spec.md)).
+
+- **Schema.** [`20270102000100_household_currency.sql`](../supabase/migrations/20270102000100_household_currency.sql)
+  adds the `household_currency` enum and `households.currency`, `not null
+  default 'USD'`, so existing households read as USD without a rewrite and an
+  older build still creates USD households. Authenticated users have no
+  update grant on households (42501). The `private.keep_household_currency()`
+  trigger also stops the service role and security-definer code (23514).
+  Never drop the column once a EUR household exists.
+- **Amounts.** Ledger tables, RPCs, snapshots and wire bodies stay integer
+  cents with no currency field; the household ID determines the currency.
+  Browsers parse what people type in the household's style and send the
+  existing canonical form (`"1234.56"` to expense and limit writes, cent
+  strings to cash writes). Servers validate only canonical input.
+- **Money module.** [`src/lib/money.ts`](../src/lib/money.ts) is pure bigint
+  code with no `Intl`, so server and browser output is byte-identical.
+  `formatMoney` keeps USD exactly as before (`-$1,300.00`) and writes EUR as
+  `-1.300,00 €` with U+00A0 before the sign. `parseMoneyInput` keeps USD input
+  rules unchanged and accepts EUR comma decimals with dot thousands only.
+  `moneyHint` returns the existing USD message per field and specific EUR
+  hints.
+- **Pages.** Every loader selects `currency` with the household row and
+  validates it with [`readCurrency`](../src/lib/supabase/household-currency.ts).
+  An unknown value makes the page unavailable; it never falls back to USD.
+  `AccountTotal` and the budget page provide the
+  [`HouseholdCurrency`](../src/components/household-currency.tsx) context;
+  client components call `useMoney()`, which throws without a provider. The
+  static demo stays USD and outside the context.
+- **PDF review.** `parsePdfLayout` takes the household currency. Titles,
+  summaries and Debit, Credit or paid-total amounts must state exactly one
+  currency, equal to the household's; otherwise the file is rejected
+  (`missing-currency`, `mixed-currency`, `currency-mismatch`). Descriptions,
+  receipt item lines and a second amount on the paid-total line never decide
+  the currency; another currency there flags the row `foreign`, which stays
+  deselected until the reviewer ticks "Amount is in EUR" (or USD). EUR
+  documents read `1.234,56`, `1 234,56` (space, U+00A0, U+202F) or
+  `1,234.56`, one style per document, and day-first dates.
+- **Import confirmation.** The command carries the review's `currency`. The
+  [adapter](../src/lib/supabase/cash-import.ts) compares it with the
+  household's before `confirm_import` and returns a `PT409` error with the
+  body `{"code":"currency"}`, which `guardHousehold()` sends as 409
+  `{"error":"conflict","code":"currency"}`. The RPC never receives the field.
+- **Goal vaults.** `/vaults` provides `HouseholdCurrency` like the account
+  pages, so vault figures, inputs and conflict messages follow the household.
+  Vault commands keep sending cent strings.
+- **Invitations.** The `invitation` template in
+  [`src/lib/mail.ts`](../src/lib/mail.ts) says "in euros (EUR)" or "in US
+  dollars (USD)" and still never names the household.
+
+| Command | What it checks |
+| --- | --- |
+| `node --test tests/currency.test.mjs tests/money.test.mjs` | Migration, default, immutability, USD parity and EUR rules |
+| `npm run test:pdf` | EUR, mixed, unlabeled and foreign PDF fixtures, plus unchanged USD rows and tokens |
+| `npm run test:currency` | EUR household journeys, forecast and invitation email in two browsers |
 
 ## Verification
 

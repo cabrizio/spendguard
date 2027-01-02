@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { Currency } from "@/lib/money";
 import { requireUser } from "@/lib/supabase/require-user";
 import { loadCashSnapshot } from "@/lib/supabase/cash-flow";
 import { AccountTotal } from "./account-total";
@@ -10,7 +11,7 @@ export async function AccountSummary({
   heading,
   children,
 }: {
-  home: { id: string; name: string };
+  home: { id: string; name: string; currency: Currency };
   heading: ReactNode;
   children: ReactNode;
 }) {
@@ -35,6 +36,7 @@ export async function AccountSummary({
     <AccountTotal
       scope={{ household: home.id, pageUserId: user.id, view: "summary" }}
       householdName={home.name}
+      currency={home.currency}
       initial={result.data}
       heading={heading}
     >

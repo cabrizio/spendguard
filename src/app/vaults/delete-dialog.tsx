@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { money } from "@/lib/budget";
+import { useMoney } from "@/components/household-currency";
 import type { Vault, VaultHistoryRow } from "@/lib/cash-flow/vault-snapshot";
 import { VaultDialog } from "./vault-dialog";
 
@@ -16,6 +16,7 @@ export function DeleteDialog({
   move?: VaultHistoryRow;
   onClose: () => void;
 }) {
+  const money = useMoney().format;
   const [command] = useState(() =>
     move
       ? {

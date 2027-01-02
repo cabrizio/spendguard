@@ -149,6 +149,61 @@ def forecast_journey(page, audit):
     audit.scan(page, "forecast shortfall")
 
 
+# Every "amount U+00A0 €" keeps its last digit, the space and the sign on one line.
+EURO_UNBROKEN = """() => {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let count = 0;
+    for (let node; (node = walker.nextNode());) {
+        for (let i = node.data.indexOf("\u00a0\u20ac"); i > 0; i = node.data.indexOf("\u00a0\u20ac", i + 1)) {
+            const range = document.createRange();
+            range.setStart(node, i - 1);
+            range.setEnd(node, i + 2);
+            const tops = new Set([...range.getClientRects()].map(r => Math.round(r.top)));
+            if (tops.size > 1) return -1;
+            count++;
+        }
+    }
+    return count;
+}"""
+
+
+def eur_journey(page, audit):
+    """Spec 003. Create a EUR household by keyboard and scan its money screens."""
+    activate(page, "Households", "link")
+    activate(page, "New household", "link")
+    enter(page, "Household name", "Olive")
+    usd = page.get_by_label("US dollar (USD)", exact=True)
+    tab_to(page, usd)
+    expect(usd).to_be_checked()
+    # Arrow keys move the selection within the radio group.
+    page.keyboard.press("ArrowRight")
+    expect(page.get_by_label("Euro (EUR)", exact=True)).to_be_checked()
+    expect(page.get_by_label("Euro (EUR)", exact=True)).to_be_focused()
+    audit.scan(page, "currency choice")
+    activate(page, "Create household")
+    expect(page.get_by_text("Currency · EUR (fixed)", exact=True)).to_be_visible()
+    for state, link, path in [("EUR household", None, "/households"),
+                              ("EUR budget", "Manage limits", "/budget"),
+                              ("EUR expenses", "View expenses", "/expenses"),
+                              ("EUR account", "View statement", "/account"),
+                              ("EUR import", "Import PDF", "/account/import")]:
+        if state == "EUR expenses":
+            activate(page, "Households", "link")
+            expect(page).to_have_url(re.compile(r"/households\?"))
+        if link:
+            activate(page, link, "link")
+        expect(page).to_have_url(re.compile(re.escape(path) + r"\?"))
+        # Wait for a rendered euro amount, not text left from the last page.
+        expect(page.get_by_role("main").get_by_text(re.compile("\u00a0€")).first).to_be_visible()
+        audit.scan(page, state)
+        page.set_viewport_size({"width": 320, "height": 800})
+        found = page.evaluate(EURO_UNBROKEN)
+        audit.check(found > 0, f"{state}: no euro amount found")
+        audit.check(found != -1, f"{state} at 320px: a euro amount wrapped before its sign")
+    # Finish on the account page, where the access journey continues.
+    activate(page, "Account", "link")
+
+
 def pdf_journey(page, audit, files):
     """US2. Reach each review control by keyboard and scan review and rejection."""
     activate(page, "Import PDF", "link")
@@ -164,8 +219,10 @@ def pdf_journey(page, audit, files):
     first = rows.first
     category = first.get_by_label("Category", exact=True)
     tab_to(page, category)
-    # Include stays disabled until each entry has a classification.
+    # Include stays disabled until each entry has a classification and the
+    # background match check has answered. Wait for both, not a fixed delay.
     category.select_option(label="Groceries")
+    expect(first.get_by_label("Include", exact=True)).to_be_enabled()
     tab_to(page, first.get_by_label("Include", exact=True))
     page.keyboard.press("Space")
     expect(first.get_by_label("Include", exact=True)).to_be_checked()
@@ -301,14 +358,17 @@ def exercise(browser):
     expect(button(page, "Edit Payroll")).to_be_focused()
     forecast_journey(page, audit)
     pdf_journey(page, audit, files)
+    eur_journey(page, audit)
 
-    # 003 T051: vaults, their dialogs and the step-up dialog.
+    # 003 T051: vaults, their dialogs and the step-up dialog. The journey
+    # continues in the EUR household eur_journey created, so vault amounts are
+    # scanned in euros too.
     activate(page, "Goal vaults", "link")
     expect(button(page, "New vault")).to_be_visible()
     audit.scan(page, "vaults")
     activate(page, "New vault")
     enter(page, "Name", "Summer holiday")
-    enter(page, "Target (USD)", "1200")
+    enter(page, "Target (EUR)", "1.200")
     audit.scan(page, "vault form")
     activate(page, "Create vault")
     activate(page, "Summer holiday", "link")
@@ -346,6 +406,10 @@ def exercise(browser):
     expect(button(page, "Accept invitation")).to_be_visible()
     audit.scan(page, "invitation confirmation")
     activate(page, "Not now")
+    # "Not now" replaces the document. Tab only once the new page has loaded,
+    # or focus can land on the next page's control without :focus-visible.
+    expect(page).to_have_url(re.compile(r"/households"))
+    page.wait_for_load_state("load")
     activate(page, "Sign out")
     expect(page).to_have_url(f"{APP}/auth")
     directory.cleanup()

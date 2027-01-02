@@ -29,12 +29,18 @@ async function join(owner, target, guest) {
     throw new Error("Local fixture membership failed");
 }
 
-async function household(name, clients) {
+// Omit the column for USD so a database without spec 003 still works and the
+// default is exercised. EUR needs the household currency migration.
+async function household(name, clients, currency = "USD") {
   const owner = await actor(clients);
   const { id } = checked(
     await owner.client
       .from("households")
-      .insert({ name, time_zone: "UTC" })
+      .insert({
+        name,
+        time_zone: "UTC",
+        ...(currency === "USD" ? {} : { currency }),
+      })
       .select("id")
       .single(),
   );
@@ -51,16 +57,22 @@ async function household(name, clients) {
     }),
   );
   const stranger = await actor(clients);
-  return { id, owner, member, formerMember, stranger };
+  return { id, currency, owner, member, formerMember, stranger };
 }
 
-// Each run uses new ordinary accounts. Sign out even if setup only partly succeeds.
-export async function withCashFixtures(run) {
+// Each run uses new ordinary accounts. Sign out even if setup only partly
+// succeeds. Pass { olive: true } to add a third household, Olive, in EUR.
+export async function withCashFixtures(run, { olive = false } = {}) {
   const clients = [];
   try {
     const maple = await household("Maple", clients);
     const cedar = await household("Cedar", clients);
-    return await run({ maple, cedar });
+    if (!olive) return await run({ maple, cedar });
+    return await run({
+      maple,
+      cedar,
+      olive: await household("Olive", clients, "EUR"),
+    });
   } finally {
     await Promise.all(
       clients.map(async (client) => {

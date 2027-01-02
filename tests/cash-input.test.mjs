@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   parseCashAmount,
+  parseCashInput,
   parseWireCents,
   isPostedDate,
   isExpectationMonth,
@@ -24,19 +25,47 @@ test("validate original decimal amounts before converting to exact cents", () =>
       "0.009",
       "10000000",
     ])
-      assert.equal(parseCashAmount(input, kind), null);
-    assert.equal(parseCashAmount("9999999.99", kind), 999999999);
-    assert.equal(parseCashAmount("1.1", kind), 110);
-    assert.equal(parseCashAmount("0.01", kind), 1);
-    assert.equal(parseCashAmount("0.00", kind), kind === "payment" ? null : 0);
+      assert.equal(parseCashAmount(input, kind, "USD"), null);
+    assert.equal(parseCashAmount("9999999.99", kind, "USD"), 999999999);
+    assert.equal(parseCashAmount("1.1", kind, "USD"), 110);
+    assert.equal(parseCashAmount("0.01", kind, "USD"), 1);
     assert.equal(
-      parseCashAmount("-9999999.99", kind),
+      parseCashAmount("0.00", kind, "USD"),
+      kind === "payment" ? null : 0,
+    );
+    assert.equal(
+      parseCashAmount("-9999999.99", kind, "USD"),
       kind === "opening" ? -999999999 : null,
     );
-    assert.equal(parseCashAmount("-0", kind), kind === "opening" ? 0 : null);
+    assert.equal(
+      parseCashAmount("-0", kind, "USD"),
+      kind === "opening" ? 0 : null,
+    );
   }
-  assert.equal(parseCashAmount("-0.01", "opening"), -1);
-  assert.equal(parseCashAmount("-10000000", "opening"), null);
+  assert.equal(parseCashAmount("-0.01", "opening", "USD"), -1);
+  assert.equal(parseCashAmount("-10000000", "opening", "USD"), null);
+});
+
+test("EUR cash amounts use comma decimals, with the same bounds per kind", () => {
+  for (const kind of ["opening", "payment", "expectation"]) {
+    for (const input of [" 2", "25.05", "1 234,56", "1,001", "10.000.000,00"])
+      assert.equal(parseCashAmount(input, kind, "EUR"), null, input);
+    assert.equal(parseCashAmount("9.999.999,99", kind, "EUR"), 999999999);
+    assert.equal(parseCashAmount("2.000,00", kind, "EUR"), 200000);
+    assert.equal(parseCashAmount("25,05", kind, "EUR"), 2505);
+    assert.equal(
+      parseCashAmount("0,00", kind, "EUR"),
+      kind === "payment" ? null : 0,
+    );
+    assert.equal(
+      parseCashAmount("-1.300,00", kind, "EUR"),
+      kind === "opening" ? -130000 : null,
+    );
+  }
+  assert.deepEqual(parseCashInput("25.05", "payment", "EUR"), {
+    error: "decimal-separator",
+  });
+  assert.deepEqual(parseCashInput("25.05", "payment", "USD"), { cents: 2505 });
 });
 
 test("wire cents must be bounded canonical integer strings", () => {

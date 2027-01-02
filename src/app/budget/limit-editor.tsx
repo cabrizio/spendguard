@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { useMoney } from "@/components/household-currency";
+import { canonicalAmount } from "@/lib/money";
 import { saveLimit } from "./actions";
 
 type Props = {
@@ -10,7 +12,11 @@ type Props = {
   cents?: number;
 };
 
+// A limit may be zero: an explicit zero differs from an unset category.
+const limitRules = { allowZero: true };
+
 export function LimitEditor({ household, month, category, cents }: Props) {
+  const money = useMoney();
   const [editing, setEditing] = useState(false);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -53,9 +59,17 @@ export function LimitEditor({ household, month, category, cents }: Props) {
         event.preventDefault();
         const amount = new FormData(event.currentTarget).get("amount");
         if (pending || typeof amount !== "string") return;
+        const typed = money.parse(amount, limitRules);
+        if (typed.error) return setError(money.hint(typed.error, limitRules));
         startTransition(async () => {
           try {
-            const message = await saveLimit(household, month, category, amount);
+            // The action keeps validating the canonical "1234.56" form.
+            const message = await saveLimit(
+              household,
+              month,
+              category,
+              canonicalAmount(typed.cents),
+            );
             setError(message);
             if (!message) {
               setSaved(true);
@@ -70,7 +84,7 @@ export function LimitEditor({ household, month, category, cents }: Props) {
       }}
     >
       <label className="text-sm font-medium">
-        {category} limit (USD)
+        {category} limit ({money.label})
         <input
           name="amount"
           inputMode="decimal"
@@ -80,8 +94,8 @@ export function LimitEditor({ household, month, category, cents }: Props) {
           readOnly={pending}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? category + "-error" : undefined}
-          defaultValue={cents === undefined ? "" : (cents / 100).toFixed(2)}
-          placeholder="0.00"
+          defaultValue={cents === undefined ? "" : money.inputValue(cents)}
+          placeholder={money.inputValue(0)}
         />
       </label>
       {error && (

@@ -6,6 +6,7 @@ import { AccountTotal } from "@/components/account-total";
 import { isMonth, isUuid } from "@/lib/budget";
 import { requireUser } from "@/lib/supabase/require-user";
 import { loadCashSnapshot } from "@/lib/supabase/cash-flow";
+import { readCurrency } from "@/lib/supabase/household-currency";
 import { SignOut } from "../auth/forms";
 import { Forecast } from "./forecast";
 import { Statement } from "./statement";
@@ -41,7 +42,7 @@ export default async function Account({ searchParams }: PageProps<"/account">) {
   }
   const { data: home, error } = await client
     .from("households")
-    .select("id,name,owner_id")
+    .select("id,name,owner_id,currency")
     .eq("id", household)
     .maybeSingle();
   if (error)
@@ -54,6 +55,8 @@ export default async function Account({ searchParams }: PageProps<"/account">) {
     notePageDenial(client, "page.account");
     return <Unavailable />;
   }
+  const currency = readCurrency(home.currency);
+  if (!currency) return <Unavailable />;
   const input = {
     view: "statement" as const,
     month,
@@ -95,6 +98,7 @@ export default async function Account({ searchParams }: PageProps<"/account">) {
       <AccountTotal
         scope={{ ...input, household: home.id, pageUserId: user.id }}
         householdName={home.name}
+        currency={currency}
         initial={result.data}
       >
         <ExpenseDialogs>

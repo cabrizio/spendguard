@@ -11,11 +11,25 @@ import {
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { useAccountSnapshot } from "@/components/use-account-snapshot";
-import { parseCashAmount, isPostedDate } from "@/lib/cash-flow/input";
+import { useMoney } from "@/components/household-currency";
+import {
+  cashAmountRules,
+  isPostedDate,
+  parseCashInput,
+} from "@/lib/cash-flow/input";
 import { preview, receipt } from "@/lib/cash-flow/snapshot";
 import type { CashCommand, OpeningPreview } from "@/lib/supabase/cash-flow";
 
 type Proposal = Extract<CashCommand, { action: "previewOpening" }>;
+
+// USD keeps the spec 002 message for each field exactly. EUR households get
+// the specific hints from contracts/currency.md.
+const usdAmountMessages = {
+  payment: "Enter $0.01 to $9,999,999.99 with at most two decimal places.",
+  expectation: "Enter $0.00 to $9,999,999.99 with at most two decimal places.",
+  opening:
+    "Enter between -$9,999,999.99 and $9,999,999.99 with at most two decimal places.",
+};
 type Props = {
   title: string;
   submitLabel: string;
@@ -51,6 +65,7 @@ export function CashDialog({
   const { scope, canWrite, snapshot, afterSave, denyAccess, retry } =
     useAccountSnapshot();
   const router = useRouter();
+  const money = useMoney();
   const modal = useRef<HTMLDialogElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const labelId = useId();
@@ -92,19 +107,19 @@ export function CashDialog({
     let command = unconfirmed ?? confirmation;
     if (!command && fields) {
       const data = new FormData(form);
-      const cents = parseCashAmount(
+      const typed = parseCashInput(
         String(data.get("amount")).trim(),
         fields.type,
+        money.currency,
       );
-      if (cents === null)
+      if (typed.error)
         return reject(
           "amount",
-          fields.type === "payment"
-            ? "Enter $0.01 to $9,999,999.99 with at most two decimal places."
-            : fields.type === "expectation"
-              ? "Enter $0.00 to $9,999,999.99 with at most two decimal places."
-              : "Enter between -$9,999,999.99 and $9,999,999.99 with at most two decimal places.",
+          money.currency === "USD"
+            ? usdAmountMessages[fields.type]
+            : money.hint(typed.error, cashAmountRules[fields.type]),
         );
+      const cents = typed.cents;
       // An expectation belongs to a month, never to a posted date.
       let date = "";
       if (fields.type !== "expectation") {
@@ -236,19 +251,17 @@ export function CashDialog({
               </label>
             )}
             <label>
-              {fields.type === "expectation"
-                ? "Expected salary (USD)"
-                : "Amount (USD)"}
+              {`${fields.type === "expectation" ? "Expected salary" : "Amount"} (${money.label})`}
               <input
                 {...field("amount")}
                 required
                 autoComplete="off"
                 inputMode={fields.type === "opening" ? "text" : "decimal"}
-                placeholder="0.00"
+                placeholder={money.inputValue(0)}
                 defaultValue={
                   fields.cents === undefined
                     ? ""
-                    : (Number(fields.cents) / 100).toFixed(2)
+                    : money.inputValue(BigInt(fields.cents))
                 }
               />
             </label>

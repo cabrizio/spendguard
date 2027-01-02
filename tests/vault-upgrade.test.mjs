@@ -11,8 +11,6 @@ import { uuid as newId, vaultFixture } from "./vault-fixture.mjs";
 // removal is client access to `redeem_invitation` (v1), which bypasses the
 // invitation throttle; see release.md.
 const last002 = "20261229001000_forecast_opt_in.sql";
-// Stop at 003 so later features can add grants without changing this check.
-const last003 = "20261230000800_access_controls.sql";
 
 function client(db) {
   const sql = async (query, params = []) =>
@@ -137,7 +135,7 @@ test("populated 002 upgrade keeps every 002 read, write and grant", async (t) =>
   });
   await db.exec("reset role");
   const grantsBefore = await grants(sql);
-  await applyRemaining(last003);
+  await applyRemaining();
   const grantsAfter = await grants(sql);
 
   const key = (g) => [g.kind, g.name, g.grantee, g.privilege_type].join(" ");
@@ -151,14 +149,26 @@ test("populated 002 upgrade keeps every 002 read, write and grant", async (t) =>
     .filter((g) => !grantsBefore.some((b) => key(b) === key(g)))
     .map((g) => g.name);
   assert.ok(added.length > 0);
-  // Only 003 objects, plus the new link column on purchases.
+  // Only 003 objects, plus the new link column on purchases. Later
+  // migrations also run here: the household currency column inherits the
+  // table's existing select and insert grants, and 004 adds health_check
+  // (anon and authenticated) and invitee_is_approved (authenticated).
   const objects003 =
-    /^public\.(goal_vault\w*|household_accounts|expenses\.goal_vault_id|record_denial|create_goal_vault|update_goal_vault|move_goal_vault|delete_goal_vault\w*|update_goal_vault_move|close_goal_vault|reopen_goal_vault|vault_snapshot|create_purchase|update_purchase|redeem_invitation_v2|record_invitation_failure|request_step_up|verify_step_up|cancel_undelivered_invitation|refuse_invitation|leave_household|offer_ownership|cancel_ownership|decline_ownership|accept_ownership|household_activity|record_sessions_signed_out|my_ownership_offers)(\.\w+)?$|^private\.(session_active)$/;
+    /^public\.(health_check|invitee_is_approved)$|^public\.households\.currency$|^public\.(goal_vault\w*|household_accounts|expenses\.goal_vault_id|record_denial|create_goal_vault|update_goal_vault|move_goal_vault|delete_goal_vault\w*|update_goal_vault_move|close_goal_vault|reopen_goal_vault|vault_snapshot|create_purchase|update_purchase|redeem_invitation_v2|record_invitation_failure|request_step_up|verify_step_up|cancel_undelivered_invitation|refuse_invitation|leave_household|offer_ownership|cancel_ownership|decline_ownership|accept_ownership|household_activity|record_sessions_signed_out|my_ownership_offers)(\.\w+)?$|^private\.(session_active)$/;
   for (const name of added) assert.match(name, objects003);
 
-  // Every 002 read is identical for owner and member.
+  // Every 002 read is identical for owner and member. Spec 003's later
+  // currency migration adds one column, and existing households read as USD.
+  const upgraded = async (actor) => {
+    const result = await reads(actor);
+    for (const row of result.households) {
+      assert.equal(row.currency, "USD");
+      delete row.currency;
+    }
+    return result;
+  };
   assert.deepEqual(
-    { owner: await reads(owner), member: await reads(member) },
+    { owner: await upgraded(owner), member: await upgraded(member) },
     before,
   );
   await login(owner);

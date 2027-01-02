@@ -11,7 +11,7 @@ import {
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { useVaultSnapshot } from "@/components/use-vault-snapshot";
-import { money } from "@/lib/budget";
+import { useMoney } from "@/components/household-currency";
 import type { VaultCommand } from "@/lib/supabase/vaults";
 
 // One modal for every vault command. A lost response may mean a committed
@@ -28,12 +28,16 @@ type Props = {
   children?: ReactNode;
 };
 
-const reasons: Record<string, (body: Record<string, string>) => string> = {
-  exceeds_account: (b) =>
+type Format = (cents: string) => string;
+const reasons: Record<
+  string,
+  (body: Record<string, string>, money: Format) => string
+> = {
+  exceeds_account: (b, money) =>
     "The account holds " +
     money(b.accountCents ?? "0") +
     ". Move a smaller amount.",
-  exceeds_holding: (b) =>
+  exceeds_holding: (b, money) =>
     "This vault holds " + money(b.holdingCents ?? "0") + ".",
   name_taken: () => "Another open vault already uses this name.",
   limit_reached: () => "This household already has 20 open vaults.",
@@ -52,6 +56,7 @@ export function VaultDialog({
   destructive,
   children,
 }: Props) {
+  const money = useMoney().format;
   const { scope, canWrite, afterSave, denyAccess, retry } = useVaultSnapshot();
   const router = useRouter();
   const modal = useRef<HTMLDialogElement>(null);
@@ -126,7 +131,7 @@ export function VaultDialog({
         const body = await response.json().catch(() => ({}));
         const explain = reasons[body.reason];
         setUnconfirmed(null);
-        if (explain) setError(explain(body));
+        if (explain) setError(explain(body, money));
         else {
           setConflict(true);
           setError(

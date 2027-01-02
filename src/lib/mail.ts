@@ -1,13 +1,21 @@
 import "server-only";
 import { appOrigin, isLocalSupabase as local } from "./env.ts";
+import type { Currency } from "./money";
 
 // Never build email links from a request's Host header or log provider payloads.
 // Every message is plain text from a fixed template. Parameters must never hold
 // amounts, payees or access links. Only the invitation template carries a link
 // and only the step-up template carries a code.
 type Templates = {
-  invitation: { token: string };
+  invitation: { token: string; currency: Currency };
   step_up_code: { code: string };
+};
+
+// Spec 003: invitees learn the currency before joining. The household name is
+// still never sent.
+const currencyNames: Record<Currency, string> = {
+  USD: "US dollars (USD)",
+  EUR: "euros (EUR)",
 };
 
 // APP_ORIGIN wins when set (004 R11). The local stack defaults to next dev.
@@ -21,18 +29,18 @@ function render<K extends keyof Templates>(
   origin: string,
 ) {
   switch (template) {
-    case "invitation":
+    case "invitation": {
+      const { token, currency } = params as Templates["invitation"];
       return {
         subject: "Your SpendGuard household invitation",
         text: [
-          "You’ve been invited to join a shared household budget on SpendGuard.",
+          `You’ve been invited to join a shared household budget in ${currencyNames[currency]} on SpendGuard.`,
           "Open this link within 48 hours and sign in with this email address.",
-          origin +
-            "/invitations/join#" +
-            (params as Templates["invitation"]).token,
+          origin + "/invitations/join#" + token,
           "If you weren’t expecting an invitation, you can ignore this message.",
         ].join("\n\n"),
       };
+    }
     case "step_up_code":
       return {
         subject: "Your SpendGuard confirmation code",
