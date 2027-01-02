@@ -9,6 +9,7 @@ from playwright.sync_api import Error, expect, sync_playwright
 
 from browser import launch
 from session import APP, sign_in
+from step_up import step_up
 
 
 SUMMARY = {"view": "summary"}
@@ -79,10 +80,10 @@ class AccountFixture(unittest.TestCase):
                 "select id from auth.users where email=:'email' and email_confirmed_at is not null;",
                 email=email,
             )
-            return page, str(UUID(actor))
+            return page, str(UUID(actor)), email
 
-        cls.owner, cls.owner_id = session()
-        cls.member, cls.member_id = session()
+        cls.owner, cls.owner_id, cls.owner_email = session()
+        cls.member, cls.member_id, _ = session()
         cls.anonymous = browser.new_page()
 
     def setUp(self):
@@ -205,6 +206,8 @@ class AccountFixture(unittest.TestCase):
                 self.assertIn("private", response.headers.get("cache-control", ""))
 
     def remove_member(self):
+        # 003: removing a member needs a fresh emailed code on this session.
+        step_up(self.owner, self.owner_email)
         response = self.owner.request.post(
             f"{APP}/invitations/action", headers={"Origin": APP}, max_redirects=0,
             data={"action": "remove", "household": self.home, "id": self.member_id},

@@ -20,6 +20,12 @@ function failure(code: string) {
   return { data: null, error: { code } };
 }
 
+// The guard sends { error: "conflict", code: "currency" } with a 409.
+const currencyConflict = {
+  data: null,
+  error: { code: "PT409", body: { code: "currency" } },
+};
+
 export async function matchImport({
   client,
   household,
@@ -59,7 +65,7 @@ export async function confirmImport({
       .maybeSingle();
     if (home.error) return failure(home.error.code);
     if (!home.data) return failure("42501");
-    if (home.data.currency !== currency) return failure("currency");
+    if (home.data.currency !== currency) return currencyConflict;
     const { data, error } = await client.rpc("confirm_import", {
       target: household,
       command,

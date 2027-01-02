@@ -2,7 +2,8 @@
 
 Run via scripts/run-browser.py with npm run dev:local. Covers T014 (EUR input
 and prefill), T015 (worked example, forecast, switching households and the
-"As of" line) and T016 (invitation currency).
+"As of" line) and T016 (invitation currency), plus goal vaults, which
+reached main after the spec was written.
 """
 import re
 import unittest
@@ -13,6 +14,7 @@ from playwright.sync_api import expect
 # and rerun the imported USD test classes.
 import account_contract
 import forecast
+import vaults
 from account_contract import fixture_sql, uid
 from forecast import estimate, forecast_region, label
 from session import APP, MAIL
@@ -237,6 +239,49 @@ class EurForecast(forecast.ForecastContract):
 for name in dir(forecast.ForecastContract):
     if name.startswith("test"):
         setattr(EurForecast, name, None)
+
+
+class EurVaults(vaults.Vaults):
+    """Goal vaults in a EUR household: figures, input, prefill and conflicts."""
+
+    currency = "EUR"
+
+    def test_eur_vaults(self):
+        self.sam.goto(self.url)
+        savings = self.savings(self.sam)
+        expect(savings).to_contain_text(eur("2.584,95 €"))
+        self.create(self.sam, "Summer holiday", "1.200")
+        dialog = self.move(self.sam, "Summer holiday", "in", "25.05")
+        expect(dialog.get_by_role("alert")).to_contain_text("Use a comma for cents, e.g. 25,05.")
+        dialog.get_by_label("Amount (EUR)").fill("300,00")
+        button(dialog, "Move in").click()
+        expect(dialog).to_be_hidden()
+        for value in ("2.284,95 €", "300,00 €", "2.584,95 €"):
+            expect(savings).to_contain_text(eur(value))
+        expect(self.sam.get_by_text(eur("300,00 € of 1.200,00 € (25%)"))).to_be_visible()
+
+        # The other member's browser shows the same euro figures.
+        self.alex.goto(self.url)
+        expect(self.savings(self.alex)).to_contain_text(eur("2.284,95 €"))
+
+        # Over the account total: the conflict names the figure in euros.
+        self.sam.goto(self.url)
+        dialog = self.move(self.sam, "Summer holiday", "in", "2.500")
+        expect(dialog.get_by_role("alert")).to_contain_text(eur("The account holds 2.284,95 €"))
+        button(dialog, "Cancel").click()
+
+        # Editing prefills the household style.
+        button(self.sam, "Edit").first.click()
+        dialog = self.sam.get_by_role("dialog")
+        expect(dialog.get_by_label("Target (EUR)")).to_have_value("1200,00")
+        button(dialog, "Cancel").click()
+        expect(self.sam.locator("main")).not_to_contain_text("$")
+
+
+# Run only the EUR vault scenario, not every inherited USD vault test.
+for name in dir(vaults.Vaults):
+    if name.startswith("test"):
+        setattr(EurVaults, name, None)
 
 
 if __name__ == "__main__":

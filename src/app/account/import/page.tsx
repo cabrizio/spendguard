@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { notePageDenial } from "@/lib/security/page-denial";
 import { ArrowLeft } from "lucide-react";
 import { AccountTotal } from "@/components/account-total";
 import { isUuid } from "@/lib/budget";
@@ -34,8 +35,12 @@ export default async function ImportPage({
       </p>
     </main>
   );
-  const currency = readCurrency(home?.currency);
-  if (!home || !currency) return unavailable;
+  if (!home) {
+    if (isUuid(household)) notePageDenial(client, "page.account.import");
+    return unavailable;
+  }
+  const currency = readCurrency(home.currency);
+  if (!currency) return unavailable;
   const scope = {
     household: home.id,
     pageUserId: user.id,

@@ -1,4 +1,6 @@
 import { AccountSummary } from "@/components/account-summary";
+import { LeaveHousehold, OwnershipOfferBanner } from "../invitations/controls";
+import { notePageDenial } from "@/lib/security/page-denial";
 import Link from "next/link";
 import { Check, House, Plus, CalendarDays, Globe2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -85,6 +87,11 @@ function MonthlyTotals({
               {owner ? "Manage limits" : "View limits"}
             </Link>
           </Button>
+          <Button asChild variant="outline" className="h-11 rounded-xl">
+            <Link href={`/vaults?household=${householdId}`} prefetch={false}>
+              Goal vaults
+            </Link>
+          </Button>
         </div>
       </div>
     </section>
@@ -117,8 +124,10 @@ async function Workspace({ household, create }: Params) {
     household === undefined
       ? homes[0]
       : homes.find((home) => home.id === household);
-  if (household !== undefined && !active)
+  if (household !== undefined && !active) {
+    notePageDenial(client, "page.households");
     return <Notice denied href="/households" />;
+  }
   if (!active || create === "1") {
     const { data, error } = await client
       .from("household_time_zones")
@@ -156,10 +165,16 @@ async function Workspace({ household, create }: Params) {
     .rpc("household_month", { target: active.id })
     .maybeSingle();
   if (loadError) return <Notice href={householdUrl(active.id)} />;
-  if (!summary) return <Notice denied href="/households" />;
+  if (!summary) {
+    notePageDenial(client, "page.households");
+    return <Notice denied href="/households" />;
+  }
   const owner = active.owner_id === user.id;
   const currency = readCurrency(active.currency);
   if (!currency) return <Notice href={householdUrl(active.id)} />;
+  // 003 US4: an ownership offer waiting for this member, if any.
+  const { data: offers } = await client.rpc("my_ownership_offers");
+  const offer = offers?.find((o) => o.household_id === active.id);
   return (
     <AccountSummary
       home={{ ...active, currency }}
@@ -179,6 +194,9 @@ async function Workspace({ household, create }: Params) {
         </div>
       }
     >
+      {offer && (
+        <OwnershipOfferBanner household={active.id} name={active.name} />
+      )}
       <div className="mt-5 grid items-start gap-6 md:grid-cols-[1fr_18rem]">
         <div className="min-w-0">
           <MonthlyTotals
@@ -215,16 +233,18 @@ async function Workspace({ household, create }: Params) {
               )}
             </Link>
           ))}
-          {owner && (
+          {owner ? (
             <Button asChild variant="outline" className="mt-2 h-11 rounded-xl">
               <Link
                 href={"/invitations?household=" + active.id}
                 prefetch={false}
               >
                 <Users />
-                Manage access
+                Household access
               </Link>
             </Button>
+          ) : (
+            <LeaveHousehold household={active.id} name={active.name} />
           )}
           <Button className="mt-2 h-11 rounded-xl" asChild>
             <Link href={householdUrl(active.id) + "&create=1"}>

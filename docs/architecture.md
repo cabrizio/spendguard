@@ -230,6 +230,62 @@ working and stays a rollback target. Release still waits for the
 five-volunteer SC-004 observation recorded in
 [release.md](../specs/002-household-cash-flow/release.md).
 
+## Goal vaults (003)
+
+`/vaults` lists a household's savings goals. Moving money into a vault is a
+transfer out of the account and moving it out is a transfer back. Both appear
+on the statement but never as income or spending. A purchase can be paid from
+a vault through `/expenses/write` (`createPurchase`, `updatePurchase`). It
+keeps its category budget but draws on the vault, not the account. All
+balances are derived from rows in the invoker-rights views
+`goal_vault_holdings` and `household_accounts`. Composite foreign keys
+`(household_id, goal_vault_id)` make cross-household links impossible on every
+path. Commands run under the non-login `spendguard_vault_writer` with the 002
+lock and request replay. See [spec 003](../specs/003-vaults-household-isolation/spec.md).
+
+`cash_snapshot` adds `savedCents` and `combinedCents` only for selections with
+`"vaults": true`, which the server loader always sends. Earlier builds keep the
+exact 002 shape. Purchases paid from a vault stay out of the forecast's
+history, source months and current spending, but still count in category
+budgets.
+
+## Isolation and session guard (003)
+
+- **Live sessions.** `private.session_active()` requires the JWT's
+  `session_id` to name a live row in `auth.sessions`. `private.cash_verified()`
+  (used by every household policy and lock) includes it, so "Sign out of other
+  devices" ends access on the next request, including direct Data API calls.
+- **One guard.** Household JSON routes use `guardHousehold()`
+  (`src/lib/security/guard.ts`). Missing and inaccessible records take the same
+  path and return the same 403. Denials are recorded afterwards through
+  `record_denial(kind)` into an operator-only log (no household, record or
+  payload, 90 days). Pages record through `notePageDenial()` after rendering.
+  Direct Data API reads that RLS filters to zero rows are not logged.
+- **Entry-point manifest.** `tests/isolation/entry-points.mjs` lists every
+  route, server action, page, function and table grant. The completeness suite
+  compares it with the code and `pg_catalog`, and the denial suites drive every
+  entry as a stranger, a former member, an unverified member, a revoked
+  session and a dual member who mixes households. A new entry point without a
+  manifest entry fails `npm test`.
+
+## Household access and security emails (003)
+
+Owners confirm removals, revocations and ownership offers with a 6-digit
+code. The app generates it, emails it and stores only
+`sha256(STEP_UP_SECRET || salt || code)`. The database holds the same key in
+Supabase Vault (`step_up_key`), so a client cannot mint a digest for a code it
+chose. A verified code grants ten minutes on that session only. Members can
+leave. Ownership moves only when the owner offers it and the member accepts.
+Access activity is append-only, owner-only and paged 50 at a time.
+
+Security emails (member joined, left or removed, ownership transferred,
+invitation misuse, operator denial alerts) are written to
+`private.mail_outbox` in the same transaction as the event. A `pg_cron` job
+sends them every 30 seconds through `pg_net`, reading the provider settings
+from Supabase Vault, so a failed request cannot skip an alert and no mail key
+sits in request handlers. Invitations are limited to 10 per household per day.
+Five failed redemptions in 15 minutes block that person for 15 minutes.
+
 ## Household currency (feature 003)
 
 Each household has one currency, USD or EUR, chosen at creation and fixed
@@ -272,10 +328,15 @@ for good ([spec](../specs/003-household-currency/spec.md)).
   `1,234.56`, one style per document, and day-first dates.
 - **Import confirmation.** The command carries the review's `currency`. The
   [adapter](../src/lib/supabase/cash-import.ts) compares it with the
-  household's before `confirm_import` and answers 409 `{"code":"currency"}`
-  on a mismatch. The RPC never receives the field.
-- **Invitations.** The email says "in euros (EUR)" or "in US dollars (USD)"
-  and still never names the household.
+  household's before `confirm_import` and returns a `PT409` error with the
+  body `{"code":"currency"}`, which `guardHousehold()` sends as 409
+  `{"error":"conflict","code":"currency"}`. The RPC never receives the field.
+- **Goal vaults.** `/vaults` provides `HouseholdCurrency` like the account
+  pages, so vault figures, inputs and conflict messages follow the household.
+  Vault commands keep sending cent strings.
+- **Invitations.** The `invitation` template in
+  [`src/lib/mail.ts`](../src/lib/mail.ts) says "in euros (EUR)" or "in US
+  dollars (USD)" and still never names the household.
 
 | Command | What it checks |
 | --- | --- |

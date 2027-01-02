@@ -1,4 +1,6 @@
-export async function invitationRequest(body: Record<string, string>) {
+export async function invitationRequest(
+  body: Record<string, string | number | null>,
+) {
   return fetch("/invitations/action", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

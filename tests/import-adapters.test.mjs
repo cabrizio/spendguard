@@ -135,22 +135,20 @@ test("confirm_import requires the review currency and never sends it to the RPC"
 test("a review in another currency is refused before confirm_import", async () => {
   let called = false;
   const rpc = async () => ((called = true), { data: receipt, error: null });
-  for (const [home, code] of [
-    ["EUR", "currency"],
-    [null, "42501"],
+  const currency = { code: "PT409", body: { code: "currency" } };
+  for (const [home, error] of [
+    ["EUR", currency],
+    [null, { code: "42501" }],
     [
       { data: null, error: { code: "PGRST301", message: "private" } },
-      "PGRST301",
+      { code: "PGRST301" },
     ],
-    [{ data: { currency: "GBP" }, error: null }, "currency"],
+    [{ data: { currency: "GBP" }, error: null }, currency],
   ]) {
     const client = { from: households(home), rpc };
     assert.deepEqual(
       await confirmImport({ client, household, input: command }),
-      {
-        data: null,
-        error: { code },
-      },
+      { data: null, error },
     );
   }
   // A EUR review confirms in a EUR household.

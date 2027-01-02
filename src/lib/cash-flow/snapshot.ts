@@ -62,6 +62,15 @@ const row = z.discriminatedUnion("kind", [
     description: z.string().nullable(),
     changeCents: z.string().regex(/^[1-9]\d{0,8}$/),
   }),
+  // 003: money moved into a vault leaves the account, out of it returns.
+  z.strictObject({
+    ...entry,
+    kind: z.literal("transfer"),
+    vaultName: z.string().min(1).max(60),
+    direction: z.enum(["in", "out"]),
+    description: z.string().nullable(),
+    changeCents: z.string().regex(/^-?[1-9]\d{0,8}$/),
+  }),
 ]);
 const period = {
   month,
@@ -149,6 +158,8 @@ const snapshot = z.strictObject({
   ...stamp,
   household: uuid,
   cashCents: cents,
+  savedCents: unsigned,
+  combinedCents: cents,
   opening: z.discriminatedUnion("assumed", [
     z.strictObject({
       assumed: z.literal(true),

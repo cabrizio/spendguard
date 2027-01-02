@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { isDeepStrictEqual } from "node:util";
 import { candidate, confirmation, selection } from "../import-fixtures.mjs";
 import { withCashFixtures } from "./cash-fixtures.mjs";
-import { checked } from "./local-client.mjs";
+import { checked, stepUp } from "./local-client.mjs";
 
 function same(actual, expected) {
   assert.ok(isDeepStrictEqual(actual, expected), "Unexpected import result");
@@ -132,6 +132,7 @@ test("concurrent household imports through independent local sessions", async (t
         const rows = batch();
         const before = await member.read();
         const command = confirmation(before, rows);
+        await stepUp(cedar.owner.client);
         const [write, remove] = await Promise.all([
           member.confirm(command),
           cedar.owner.client.rpc("remove_member", {

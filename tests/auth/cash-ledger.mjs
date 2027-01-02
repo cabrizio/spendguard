@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { isDeepStrictEqual } from "node:util";
 import { loadCashSnapshot, runCashCommand } from "../cash-adapters.mjs";
 import { withCashFixtures } from "./cash-fixtures.mjs";
-import { checked, localClient } from "./local-client.mjs";
+import { checked, localClient, stepUp } from "./local-client.mjs";
 
 const date = "2024-04-01";
 const payment = () => ({
@@ -155,6 +155,7 @@ test("cash ledger through the local Data API", async (t) => {
         const shared = checked(await reader.snapshot({ ...query, known }));
         assert.ok(shared.statement.rows[0].author.startsWith("member "));
         denied(await ledger(anonymous, id).snapshot(query));
+        await stepUp(owner.client);
         const [write, removal] = await Promise.all([
           purchase(member, id),
           owner.client.rpc("remove_member", {
@@ -484,6 +485,7 @@ test("cash ledger through the local Data API", async (t) => {
           denied(await external.remove(remove));
         }
         denied(await ledger(anonymous, target).create(payment()));
+        await stepUp(owner.client);
         checked(
           await owner.client.rpc("remove_member", {
             target,

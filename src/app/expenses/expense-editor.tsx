@@ -21,7 +21,8 @@ import { Constants, type Database } from "@/lib/supabase/database.types";
 type Purchase = Pick<
   Database["public"]["Tables"]["expenses"]["Row"],
   "id" | "payee" | "amount_cents" | "category" | "spent_on" | "version"
->;
+> & { goal_vault_id?: string | null };
+type PayableVault = { id: string; name: string; holdingCents: string };
 type Props = {
   household: string;
   month: string;
@@ -99,6 +100,36 @@ function ExpenseDialog({
   const [error, setError] = useState("");
   const [retry, setRetry] = useState<FormData | null>(null);
   const [conflict, setConflict] = useState(false);
+  // 003 US3: vaults this person may pay from, and whether the purchase's own
+  // vault is closed (then amount, "Paid from" and delete are locked).
+  const [vaults, setVaults] = useState<PayableVault[]>([]);
+  const [lockedByVault, setLockedByVault] = useState(false);
+  const [requestId] = useState(() => crypto.randomUUID());
+  const linked = expense?.goal_vault_id ?? null;
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/vaults/snapshot", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ household, pageUserId: scope.pageUserId }),
+      signal: controller.signal,
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((snap) => {
+        if (!snap?.vaults) return;
+        type Raw = PayableVault & {
+          status: string;
+          can: { payFrom: boolean };
+        };
+        const all = snap.vaults as Raw[];
+        setVaults(all.filter((v) => v.status === "open" && v.can.payFrom));
+        setLockedByVault(
+          !!linked && all.some((v) => v.id === linked && v.status === "closed"),
+        );
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [household, scope.pageUserId, linked]);
 
   useEffect(() => {
     dialog.current?.showModal();
@@ -141,17 +172,31 @@ function ExpenseDialog({
       id,
       version: expense?.version,
     };
+    // The route keeps validating the canonical "1234.56" form.
+    const amount = canonicalAmount(typed.cents ?? 0);
+    const paidFrom = String(data.get("paidFrom") ?? "") || null;
+    const viaVault = !deleting && (paidFrom !== null || linked !== null);
     const body = deleting
       ? { ...key, action: "delete" }
-      : {
-          ...key,
-          action: expense ? "update" : "create",
-          payee,
-          category,
-          // The route keeps validating the canonical "1234.56" form.
-          amount: canonicalAmount(typed.cents ?? 0),
-          date,
-        };
+      : viaVault
+        ? {
+            ...key,
+            action: expense ? "updatePurchase" : "createPurchase",
+            requestId,
+            payee,
+            category,
+            amount,
+            date,
+            vault: lockedByVault ? linked : paidFrom,
+          }
+        : {
+            ...key,
+            action: expense ? "update" : "create",
+            payee,
+            category,
+            amount,
+            date,
+          };
     const response = await fetch("/expenses/write", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -188,8 +233,25 @@ function ExpenseDialog({
     if (response?.status === 401 || response?.status === 403) {
       denyAccess(response.status);
     } else if (response?.status === 409) {
-      setConflict(true);
-      setError("This expense has changed. Reload before continuing.");
+      const reason = await response
+        .json()
+        .then((b) => b as { reason?: string; holdingCents?: string })
+        .catch(() => ({}) as { reason?: string; holdingCents?: string });
+      if (reason.reason === "exceeds_holding") {
+        // Offer the three ways forward from US3-3 without losing the draft.
+        setError(
+          "The vault holds " +
+            money.format(reason.holdingCents ?? "0") +
+            ". Lower the amount, choose “Account” under Paid from, or move more into the vault first.",
+        );
+      } else if (reason.reason === "vault_closed") {
+        setError(
+          "This purchase was paid from a closed vault. The owner can reopen the vault to change it.",
+        );
+      } else {
+        setConflict(true);
+        setError("This expense has changed. Reload before continuing.");
+      }
     } else if (response?.status === 400) {
       setRetry(null);
       setError("Check the payee, amount, category and purchase date.");
@@ -266,11 +328,41 @@ function ExpenseDialog({
                 inputMode="decimal"
                 autoComplete="off"
                 placeholder={money.inputValue(0)}
+                readOnly={lockedByVault}
                 defaultValue={
                   expense ? money.inputValue(expense.amount_cents) : ""
                 }
               />
             </label>
+            {(vaults.length > 0 || linked) && (
+              <label>
+                Paid from
+                <select
+                  name="paidFrom"
+                  defaultValue={linked ?? ""}
+                  disabled={lockedByVault}
+                  aria-describedby="paid-from-help"
+                >
+                  <option value="">Account</option>
+                  {vaults.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.name} ({money.format(v.holdingCents)} saved)
+                    </option>
+                  ))}
+                  {linked && !vaults.some((v) => v.id === linked) && (
+                    <option value={linked}>Current goal vault</option>
+                  )}
+                </select>
+                <span
+                  id="paid-from-help"
+                  className="block text-xs font-normal text-muted-foreground"
+                >
+                  {lockedByVault
+                    ? "Paid from a closed vault: the amount, vault and deletion are locked until the owner reopens it."
+                    : "Paying from a vault lowers the vault, not the account total. It still counts in this category’s budget."}
+                </span>
+              </label>
+            )}
             <label>
               Category
               <select
@@ -308,7 +400,7 @@ function ExpenseDialog({
           </p>
         )}
         <div className="flex flex-wrap items-center justify-end gap-2">
-          {expense && !deleting && !conflict && !retry && (
+          {expense && !deleting && !conflict && !retry && !lockedByVault && (
             <Button
               disabled={pending}
               type="button"

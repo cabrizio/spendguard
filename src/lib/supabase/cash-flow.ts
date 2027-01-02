@@ -109,9 +109,13 @@ export async function loadCashSnapshot({
       (known.view === "statement" &&
         known.month === selection.month &&
         known.page === selection.page));
-  // Statements opt in to forecast inputs so builds before US3 keep the
-  // original shape. A validator must name the same selection to match.
-  const flag = selection.view === "statement" ? { forecast: true } : {};
+  // Statements opt in to forecast inputs (002 US3) and every view to vault
+  // totals (003), so earlier builds keep their original shape. A validator
+  // must name the same selection to match.
+  const flag =
+    selection.view === "statement"
+      ? { forecast: true, vaults: true }
+      : { vaults: true };
   const query = conditional
     ? { ...selection, ...flag, known: { ...known, ...flag } }
     : { ...selection, ...flag };

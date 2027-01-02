@@ -1,4 +1,5 @@
 import { ExpenseDialogs } from "../expenses/expense-editor";
+import { notePageDenial } from "@/lib/security/page-denial";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { AccountTotal } from "@/components/account-total";
@@ -50,7 +51,10 @@ export default async function Account({ searchParams }: PageProps<"/account">) {
         Couldn’t load the household. Reload to try again.
       </p>
     );
-  if (!home) return <Unavailable />;
+  if (!home) {
+    notePageDenial(client, "page.account");
+    return <Unavailable />;
+  }
   const currency = readCurrency(home.currency);
   if (!currency) return <Unavailable />;
   const input = {

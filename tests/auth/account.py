@@ -12,6 +12,7 @@ from browser import launch
 from budget import share_fixture
 from expenses import button, fill
 from session import APP, sign_in
+from step_up import step_up
 from spending import purchase
 
 
@@ -550,7 +551,8 @@ class AccountBrowser(unittest.TestCase):
         self.private_draft(self.member)
         self.owner.goto(self.households)
         cash(self.owner, "$150.00")
-        self.owner.get_by_role("link", name="Manage access").click()
+        self.owner.get_by_role("link", name="Household access").click()
+        step_up(self.owner, self.owner_email)  # 003: removal needs a code
         button(self.owner, f"Remove {self.member_email}").click()
         with self.owner.expect_response(f"{APP}/invitations/action") as response:
             button(self.owner, "Remove member").click()

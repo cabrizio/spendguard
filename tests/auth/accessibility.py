@@ -83,20 +83,23 @@ class Audit:
                             (n.any[0]?.data?.contrastRatio ? "ratio " + n.any[0].data.contrastRatio +
                              " " + n.any[0].data.fgColor + " on " + n.any[0].data.bgColor : ""))
                         .join("; ")),
-                    manual: incomplete.map(v => v.id),
+                    // Undecided checks, with element and axe's reason only.
+                    manual: incomplete.map(v => v.id + ": " + v.nodes.map(n =>
+                        n.target.join(" ") + " [" + (n.any[0]?.data?.messageKey ?? n.any[0]?.id ?? "?") + "]")
+                        .join("; ")),
                     fits: document.documentElement.scrollWidth <= innerWidth &&
                         [...document.querySelectorAll("dialog[open]")].every(d => d.scrollWidth <= d.clientWidth)
                 };
             }""")
             self.count += 1
-            self.incomplete.update(result["manual"])
+            self.incomplete.update(f"{state} at {width}px: {item}" for item in result["manual"])
             self.check(result["fits"], f"{state} at {width}px overflowed")
             for issue in result["issues"]:
                 self.failures.append(f"{state} at {width}px: {issue}")
         print(f"Checked {state}", flush=True)
 
     def finish(self):
-        print(f"{self.count} scans. Rules with incomplete results:", sorted(self.incomplete))
+        print(f"{self.count} scans. Incomplete results:", *sorted(self.incomplete), sep="\n  ")
         self.check(not self.incomplete, "Review incomplete axe results before release")
         if self.failures:
             raise AssertionError("\n".join(self.failures))
@@ -357,8 +360,29 @@ def exercise(browser):
     pdf_journey(page, audit, files)
     eur_journey(page, audit)
 
+    # 003 T051: vaults, their dialogs and the step-up dialog. The journey
+    # continues in the EUR household eur_journey created, so vault amounts are
+    # scanned in euros too.
+    activate(page, "Goal vaults", "link")
+    expect(button(page, "New vault")).to_be_visible()
+    audit.scan(page, "vaults")
+    activate(page, "New vault")
+    enter(page, "Name", "Summer holiday")
+    enter(page, "Target (EUR)", "1.200")
+    audit.scan(page, "vault form")
+    activate(page, "Create vault")
+    activate(page, "Summer holiday", "link")
+    expect(button(page, "Move in")).to_be_visible()
+    audit.scan(page, "vault detail")
+    activate(page, "Move in")
+    audit.scan(page, "move dialog")
+    page.keyboard.press("Escape")
+    activate(page, "Close vault")
+    audit.scan(page, "close dialog")
+    page.keyboard.press("Escape")
+
     activate(page, "Households", "link")
-    activate(page, "Manage access", "link")
+    activate(page, "Household access", "link")
     expect(page.get_by_label("Email address")).to_be_visible()
     audit.scan(page, "access management")
     recipient = f"guest-{uuid4().hex}@example.test"
@@ -369,7 +393,15 @@ def exercise(browser):
     activate(page, f"Revoke {recipient}")
     expect(button(page, "Revoke invitation")).to_be_visible()
     audit.scan(page, "revocation confirmation")
+    activate(page, "Revoke invitation")
+    step_up = page.get_by_role("dialog", name="Confirm it’s you")
+    # Scan the settled dialog: the code is sent and Confirm is enabled.
+    expect(step_up).to_contain_text("We emailed you a 6-digit code")
+    expect(step_up.get_by_role("button", name="Confirm")).to_be_enabled()
+    audit.scan(page, "step-up dialog")
+    # One modal at a time: Escape closes the code dialog and nothing else.
     page.keyboard.press("Escape")
+    expect(page.get_by_role("dialog")).to_have_count(0)
     follow(page, invitation)
     expect(button(page, "Accept invitation")).to_be_visible()
     audit.scan(page, "invitation confirmation")

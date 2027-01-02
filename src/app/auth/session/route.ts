@@ -24,15 +24,29 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null);
   const action = body?.action;
   const email = typeof body?.email === "string" ? body.email.trim() : "";
-  if (action !== "sign-out" && action !== "send") return failure(400);
+  if (!["sign-out", "send", "signOutOthers"].includes(action))
+    return failure(400);
   if (
-    action !== "sign-out" &&
+    action === "send" &&
     (email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
   )
     return failure(400);
   const response = new NextResponse(null, { status: 204 });
   try {
-    const { auth } = routeClient(request, response);
+    const client = routeClient(request, response);
+    const { auth } = client;
+    // 003 FR-018: end every other session. The database session guard denies
+    // their saved tokens on the next request, well within one minute.
+    if (action === "signOutOthers") {
+      const {
+        data: { user },
+      } = await auth.getUser();
+      if (!user?.email_confirmed_at) return failure(401);
+      const { error } = await auth.signOut({ scope: "others" });
+      if (error) return failure(503);
+      await client.rpc("record_sessions_signed_out");
+      return response;
+    }
     if (action === "sign-out") {
       const { error } = await auth.signOut({ scope: "local" });
       return error ? failure(503) : response;

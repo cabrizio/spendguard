@@ -15,11 +15,20 @@ type Status =
   | "unavailable"
   | "denied"
   | "signed-out";
-type State = {
+type State<S = CashSnapshot> = {
   status: Status;
-  snapshot: CashSnapshot | null;
+  snapshot: S | null;
   hidden: boolean;
   canWrite: boolean;
+};
+export type SnapshotStatus = Status;
+export type SnapshotState<S> = State<S>;
+
+type Stamped = { revision: string; today: string };
+type Scoped = { pageUserId: string; household: string };
+export type SnapshotSource<S, Scope> = {
+  url: string;
+  parse: (data: unknown, household: string, scope: Scope) => S | null;
 };
 
 export type AccountView = State & {
@@ -46,8 +55,22 @@ export function createAccountStore(
   initial: CashSnapshot | null,
   onChange: () => void,
 ) {
-  const seed = parseSnapshot(initial, scope.household, scope);
-  let state: State = {
+  return createSnapshotStore(scope, initial, onChange, {
+    url: "/account/snapshot",
+    parse: parseSnapshot,
+  });
+}
+
+// Shared by the account and vault views (003 T026): two-second polling with
+// conditional reads, scope-bound validators, stale and denied states.
+export function createSnapshotStore<S extends Stamped, Scope extends Scoped>(
+  scope: Scope,
+  initial: S | null,
+  onChange: () => void,
+  source: SnapshotSource<S, Scope>,
+) {
+  const seed = initial && source.parse(initial, scope.household, scope);
+  let state: State<S> = {
     snapshot: seed,
     status: seed ? "ready" : "loading",
     canWrite: !!seed,
@@ -105,9 +128,9 @@ export function createAccountStore(
     const request = new AbortController();
     active = request;
     timeout = setTimeout(failed, 5000);
-    let next: CashSnapshot | null;
+    let next: S | null;
     try {
-      const response = await fetch("/account/snapshot", {
+      const response = await fetch(source.url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         cache: "no-store",
@@ -120,7 +143,7 @@ export function createAccountStore(
         return denyAccess(response.status);
       if (response.status === 204 && previous) next = previous;
       else if (response.status === 200)
-        next = parseSnapshot(await response.json(), scope.household, scope);
+        next = source.parse(await response.json(), scope.household, scope);
       else return failed();
     } catch {
       if (active === request) failed();
