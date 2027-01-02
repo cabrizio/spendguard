@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { money } from "@/lib/budget";
+import { useMoney } from "@/components/household-currency";
 import type { Vault, VaultHistoryRow } from "@/lib/cash-flow/vault-snapshot";
 import type { VaultSnapshot } from "@/lib/supabase/vaults";
 import { CloseDialog } from "./close-dialog";
@@ -42,6 +42,7 @@ export function VaultDetail({
   snapshot: VaultSnapshot;
   base: string;
 }) {
+  const money = useMoney().format;
   const [open, setOpen] = useState<Open>(null);
   const detail = snapshot.detail!;
   const close = () => setOpen(null);

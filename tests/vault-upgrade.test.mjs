@@ -149,14 +149,25 @@ test("populated 002 upgrade keeps every 002 read, write and grant", async (t) =>
     .filter((g) => !grantsBefore.some((b) => key(b) === key(g)))
     .map((g) => g.name);
   assert.ok(added.length > 0);
-  // Only 003 objects, plus the new link column on purchases.
+  // Only 003 objects, plus the new link column on purchases. Later
+  // migrations also run here: the household currency column inherits the
+  // table's existing select and insert grants.
   const objects003 =
-    /^public\.(goal_vault\w*|household_accounts|expenses\.goal_vault_id|record_denial|create_goal_vault|update_goal_vault|move_goal_vault|delete_goal_vault\w*|update_goal_vault_move|close_goal_vault|reopen_goal_vault|vault_snapshot|create_purchase|update_purchase|redeem_invitation_v2|record_invitation_failure|request_step_up|verify_step_up|cancel_undelivered_invitation|refuse_invitation|leave_household|offer_ownership|cancel_ownership|decline_ownership|accept_ownership|household_activity|record_sessions_signed_out|my_ownership_offers)(\.\w+)?$|^private\.(session_active)$/;
+    /^public\.households\.currency$|^public\.(goal_vault\w*|household_accounts|expenses\.goal_vault_id|record_denial|create_goal_vault|update_goal_vault|move_goal_vault|delete_goal_vault\w*|update_goal_vault_move|close_goal_vault|reopen_goal_vault|vault_snapshot|create_purchase|update_purchase|redeem_invitation_v2|record_invitation_failure|request_step_up|verify_step_up|cancel_undelivered_invitation|refuse_invitation|leave_household|offer_ownership|cancel_ownership|decline_ownership|accept_ownership|household_activity|record_sessions_signed_out|my_ownership_offers)(\.\w+)?$|^private\.(session_active)$/;
   for (const name of added) assert.match(name, objects003);
 
-  // Every 002 read is identical for owner and member.
+  // Every 002 read is identical for owner and member. Spec 003's later
+  // currency migration adds one column, and existing households read as USD.
+  const upgraded = async (actor) => {
+    const result = await reads(actor);
+    for (const row of result.households) {
+      assert.equal(row.currency, "USD");
+      delete row.currency;
+    }
+    return result;
+  };
   assert.deepEqual(
-    { owner: await reads(owner), member: await reads(member) },
+    { owner: await upgraded(owner), member: await upgraded(member) },
     before,
   );
   await login(owner);

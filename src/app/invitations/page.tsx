@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notePageDenial } from "@/lib/security/page-denial";
 import { ArrowLeft, Users, Mail } from "lucide-react";
 import { isUuid } from "@/lib/budget";
+import { readCurrency } from "@/lib/supabase/household-currency";
 import { requireUser } from "@/lib/supabase/require-user";
 import { SignOut } from "../auth/forms";
 import { Invite, AccessAction, Activity, OfferOwnership } from "./controls";
@@ -34,7 +35,7 @@ export default async function Invitations({
   const retry = "/invitations?household=" + household;
   const { data: home, error } = await client
     .from("households")
-    .select("name,time_zone")
+    .select("name,time_zone,currency")
     .eq("id", household)
     .eq("owner_id", user.id)
     .maybeSingle();
@@ -43,6 +44,8 @@ export default async function Invitations({
     notePageDenial(client, "page.invitations");
     return <Notice />;
   }
+  const currency = readCurrency(home.currency);
+  if (!currency) return <Notice retry={retry} />;
   const { data: access, error: loadError } = await client.rpc(
     "household_access",
     { target: household },
@@ -91,6 +94,9 @@ export default async function Invitations({
         <p className="mt-2 mb-4 text-sm">
           Members can view the budget and all purchases. They can add expenses
           and change their own entries.
+        </p>
+        <p className="mb-4 text-sm font-semibold">
+          Invitees join a {currency} household.
         </p>
         <Invite household={household} key={household} />
       </section>

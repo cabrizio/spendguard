@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { HouseholdCurrency } from "@/components/household-currency";
 import { isUuid } from "@/lib/budget";
 import { notePageDenial } from "@/lib/security/page-denial";
 import { requireUser } from "@/lib/supabase/require-user";
+import { readCurrency } from "@/lib/supabase/household-currency";
 import { loadVaultSnapshot } from "@/lib/supabase/vaults";
 import { SignOut } from "../auth/forms";
 import { VaultsView } from "./vaults-view";
@@ -40,7 +42,7 @@ export default async function Vaults({ searchParams }: PageProps<"/vaults">) {
   // One authorized lookup: a missing and an inaccessible household look alike.
   const { data: home, error } = await client
     .from("households")
-    .select("id,name")
+    .select("id,name,currency")
     .eq("id", household)
     .maybeSingle();
   if (error)
@@ -53,6 +55,9 @@ export default async function Vaults({ searchParams }: PageProps<"/vaults">) {
     notePageDenial(client, "page.vaults");
     return <Unavailable />;
   }
+  // Spec 003: an unknown currency never falls back to USD.
+  const currency = readCurrency(home.currency);
+  if (!currency) return <Unavailable />;
   const input = {
     ...(vault ? { vault } : {}),
     ...(page ? { page: Number(page) } : {}),
@@ -81,11 +86,13 @@ export default async function Vaults({ searchParams }: PageProps<"/vaults">) {
         <SignOut />
       </header>
       <h1 className="mb-5 text-3xl font-bold tracking-tight">Goal vaults</h1>
-      <VaultsView
-        scope={{ pageUserId: user.id, household: home.id, ...input }}
-        householdName={home.name}
-        initial={result.data}
-      />
+      <HouseholdCurrency currency={currency}>
+        <VaultsView
+          scope={{ pageUserId: user.id, household: home.id, ...input }}
+          householdName={home.name}
+          initial={result.data}
+        />
+      </HouseholdCurrency>
     </main>
   );
 }

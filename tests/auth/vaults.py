@@ -15,6 +15,9 @@ def uid():
 
 
 class Vaults(unittest.TestCase):
+    # Spec 003 (household currency): subclasses may run in a EUR household.
+    currency = "USD"
+
     @classmethod
     def setUpClass(cls):
         playwright = sync_playwright().start()
@@ -43,7 +46,8 @@ class Vaults(unittest.TestCase):
         self.home = uid()
         fixture_sql("""
             begin;
-            insert into public.households(id,name,owner_id,time_zone) values (:'home','Maple',:'sam','UTC');
+            insert into public.households(id,name,owner_id,time_zone,currency)
+              values (:'home','Maple',:'sam','UTC',:'currency');
             insert into public.household_members(household_id,user_id) values (:'home',:'alex');
             -- Cash triggers run under household RLS, so act as Sam on a live session.
             select set_config('request.jwt.claims', json_build_object('sub', :'sam',
@@ -52,7 +56,7 @@ class Vaults(unittest.TestCase):
             insert into public.account_openings(household_id,effective_on,amount_cents)
               values (:'home',(now() at time zone 'UTC')::date,258495);
             commit;
-        """, home=self.home, sam=self.sam_id, alex=self.alex_id)
+        """, home=self.home, sam=self.sam_id, alex=self.alex_id, currency=self.currency)
         self.url = f"{APP}/vaults?household={self.home}"
 
     def savings(self, page):
@@ -62,9 +66,9 @@ class Vaults(unittest.TestCase):
         page.get_by_role("button", name="New vault").click()
         dialog = page.get_by_role("dialog")
         dialog.get_by_label("Name").fill(name)
-        dialog.get_by_label("Target (USD)").fill(target)
+        dialog.get_by_label(f"Target ({self.currency})").fill(target)
         if starting:
-            dialog.get_by_label("Already saved elsewhere (optional, USD)").fill(starting)
+            dialog.get_by_label(f"Already saved elsewhere (optional, {self.currency})").fill(starting)
         dialog.get_by_role("button", name="Create vault").click()
         expect(dialog).to_be_hidden()
 
@@ -72,7 +76,7 @@ class Vaults(unittest.TestCase):
         page.get_by_role("link", name=name).click()
         page.get_by_role("button", name="Move in" if direction == "in" else "Move out").click()
         dialog = page.get_by_role("dialog")
-        dialog.get_by_label("Amount (USD)").fill(amount)
+        dialog.get_by_label(f"Amount ({self.currency})").fill(amount)
         dialog.get_by_role("button", name="Move in" if direction == "in" else "Move out").click()
         return dialog
 

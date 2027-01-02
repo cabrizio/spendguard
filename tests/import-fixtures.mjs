@@ -25,10 +25,22 @@ export function candidate({ sourceToken, date, kind, cents }) {
   };
 }
 
+// The confirm_import RPC payload.
 export function confirmation(
   { revision, today },
   rows,
   candidateCount = rows.length,
 ) {
   return { requestId: uuid(), revision, today, candidateCount, rows };
+}
+
+// The route command adds the currency the review was parsed in (spec 003).
+// The route strips it before calling confirm_import.
+export function confirmCommand(
+  stamp,
+  rows,
+  candidateCount = rows.length,
+  currency = "USD",
+) {
+  return { ...confirmation(stamp, rows, candidateCount), currency };
 }

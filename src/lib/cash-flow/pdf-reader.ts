@@ -1,4 +1,5 @@
 import type { PDFDocumentLoadingTask, PDFWorker } from "pdfjs-dist";
+import type { Currency } from "@/lib/money";
 import { parsePdfLayout, type Cell, type DocumentKind } from "./pdf-layouts";
 import { sourceToken } from "./pdf-source";
 
@@ -7,7 +8,7 @@ export class ReviewError extends Error {}
 export async function readPdf(
   file: File,
   kind: DocumentKind,
-  household: string,
+  household: { id: string; name: string; currency: Currency },
   today: string,
   cancel: AbortSignal,
 ) {
@@ -100,12 +101,17 @@ export async function readPdf(
         );
       pages.push(cells);
     }
-    const rows = parsePdfLayout({ kind, today, pages });
+    const rows = parsePdfLayout({
+      kind,
+      today,
+      pages,
+      currency: household.currency,
+    });
     return Promise.all(
       rows.map(async (row) => ({
         ...row,
         id: crypto.randomUUID(),
-        sourceToken: await sourceToken(household, digest, kind, row),
+        sourceToken: await sourceToken(household.id, digest, kind, row),
       })),
     );
   }
@@ -119,8 +125,14 @@ export async function readPdf(
     if (error instanceof Error && "code" in error) {
       if (error.code === "too-many-rows")
         throw new ReviewError("Choose a document with at most 500 entries.");
-      if (error.code === "unsupported-currency")
-        throw new ReviewError("Only USD documents are supported.");
+      if (error.code === "missing-currency")
+        throw new ReviewError("This document doesn’t state a currency.");
+      if (error.code === "mixed-currency")
+        throw new ReviewError("This document mixes currencies.");
+      if (error.code === "currency-mismatch" && "document" in error)
+        throw new ReviewError(
+          `This document is in ${error.document}. ${household.name} uses ${household.currency}.`,
+        );
       if (error.code === "unsupported-layout")
         throw new ReviewError(
           "Could not recognize this layout. Check the document type.",

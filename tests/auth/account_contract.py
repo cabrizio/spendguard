@@ -60,6 +60,9 @@ def sign_out(page):
 
 
 class AccountFixture(unittest.TestCase):
+    # Spec 003: subclasses may run the same fixture in a EUR household.
+    currency = "USD"
+
     @classmethod
     def setUpClass(cls):
         playwright = sync_playwright().start()
@@ -88,12 +91,14 @@ class AccountFixture(unittest.TestCase):
         self.home, self.other = uid(), uid()
         fixture_sql("""
             begin;
-            insert into public.households(id,name,owner_id,time_zone)
-              values (:'home','Maple',:'owner','UTC'), (:'other','Cedar',:'owner','UTC');
+            insert into public.households(id,name,owner_id,time_zone,currency)
+              values (:'home','Maple',:'owner','UTC',:'currency'),
+                     (:'other','Cedar',:'owner','UTC',:'currency');
             insert into public.household_members(household_id,user_id)
               values (:'home',:'member');
             commit;
-        """, home=self.home, other=self.other, owner=self.owner_id, member=self.member_id)
+        """, home=self.home, other=self.other, owner=self.owner_id, member=self.member_id,
+            currency=self.currency)
         self.scope = {"household": self.home, "pageUserId": self.owner_id}
         self.shared = {"household": self.home, "pageUserId": self.member_id}
 
@@ -120,7 +125,10 @@ class AccountFixture(unittest.TestCase):
         if status >= 400:
             # Allow safe field references, but never echoed input or provider diagnostics.
             self.assertTrue(body.get("error") == ERRORS[status], "Expected a safe error code")
-            self.assertTrue(body.keys() <= {"error", "field"})
+            self.assertTrue(body.keys() <= {"error", "field", "code"})
+            # Spec 003: only a currency conflict names a code.
+            if "code" in body:
+                self.assertTrue(status == 409 and body["code"] == "currency")
             if "field" in body:
                 self.assertTrue(body["field"] in {
                     "pageUserId", "household", "view", "month", "page", "known",

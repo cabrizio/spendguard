@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { isUuid } from "@/lib/budget";
 import { isConfigured } from "@/lib/supabase/config";
+import { readCurrency } from "@/lib/supabase/household-currency";
 import { recordDenial } from "@/lib/security/guard";
 import { routeClient } from "@/lib/supabase/server";
 import { invitationCookie, confirmationId } from "../cookie";
@@ -195,6 +196,17 @@ export async function POST(request: NextRequest) {
       return reply(400);
     const send = invitationMailer();
     if (!send) return reply(503);
+    // The email states the household currency. Read it before issuing so a
+    // failed read never leaves an unsent invitation behind.
+    const { data: home, error: homeError } = await client
+      .from("households")
+      .select("currency")
+      .eq("id", target)
+      .maybeSingle();
+    if (homeError) return reply(503);
+    if (!home) return failure("42501", client);
+    const currency = readCurrency(home.currency);
+    if (!currency) return reply(503);
     const token = randomBytes(32).toString("hex");
     const { data, error } = await client.rpc("issue_invitation", {
       target,
@@ -202,7 +214,7 @@ export async function POST(request: NextRequest) {
       token_digest: createHash("sha256").update(token).digest("hex"),
     });
     if (error) return failure(error.code, client);
-    if (!(await send(recipient, token).catch(() => false))) {
+    if (!(await send(recipient, token, currency).catch(() => false))) {
       // Undo only this issuance. A replacement may already exist.
       await client.rpc("cancel_undelivered_invitation", {
         target,

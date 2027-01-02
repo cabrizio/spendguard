@@ -6,7 +6,8 @@ import { Check, House, Plus, CalendarDays, Globe2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/supabase/require-user";
 import type { Database } from "@/lib/supabase/database.types";
-import { money } from "@/lib/budget";
+import { formatMoney, type Currency } from "@/lib/money";
+import { readCurrency } from "@/lib/supabase/household-currency";
 import { SignOut } from "../auth/forms";
 import { CreateForm } from "./create-form";
 
@@ -20,10 +21,12 @@ function MonthlyTotals({
   summary,
   owner,
   householdId,
+  currency,
 }: {
   summary: Summary;
   owner: boolean;
   householdId: string;
+  currency: Currency;
 }) {
   const month = new Date(summary.month_start + "T00:00:00Z").toLocaleDateString(
     "en-US",
@@ -55,7 +58,7 @@ function MonthlyTotals({
             <div className="min-w-0" key={label}>
               <dt className="text-sm text-muted-foreground">{label}</dt>
               <dd className="wrap-anywhere text-2xl font-bold tracking-tight sm:text-3xl">
-                {money(cents)}
+                {formatMoney(cents, currency)}
               </dd>
             </div>
           ))}
@@ -113,7 +116,7 @@ async function Workspace({ household, create }: Params) {
   const { client, user } = await requireUser();
   const { data: homes, error } = await client
     .from("households")
-    .select("id,name,owner_id,time_zone")
+    .select("id,name,owner_id,time_zone,currency")
     .order("name")
     .order("id");
   if (error) return <Notice href="/households" />;
@@ -147,7 +150,7 @@ async function Workspace({ household, create }: Params) {
             {active ? "New household" : "No households yet"}
           </h2>
           <p className="mt-2 mb-6 text-sm text-muted-foreground">
-            Create a private budget in USD. You’ll be the owner.
+            Create a private household budget. You’ll be the owner.
           </p>
           <CreateForm
             id={crypto.randomUUID()}
@@ -167,12 +170,14 @@ async function Workspace({ household, create }: Params) {
     return <Notice denied href="/households" />;
   }
   const owner = active.owner_id === user.id;
+  const currency = readCurrency(active.currency);
+  if (!currency) return <Notice href={householdUrl(active.id)} />;
   // 003 US4: an ownership offer waiting for this member, if any.
   const { data: offers } = await client.rpc("my_ownership_offers");
   const offer = offers?.find((o) => o.household_id === active.id);
   return (
     <AccountSummary
-      home={active}
+      home={{ ...active, currency }}
       heading={
         <div className="min-w-0">
           <h2 className="wrap-anywhere text-2xl font-bold tracking-tight">
@@ -184,6 +189,7 @@ async function Workspace({ household, create }: Params) {
             </span>
             <Globe2 size={16} />
             <span className="wrap-anywhere">{active.time_zone}</span>
+            <span>Currency · {currency} (fixed)</span>
           </p>
         </div>
       }
@@ -197,6 +203,7 @@ async function Workspace({ household, create }: Params) {
             summary={summary}
             owner={owner}
             householdId={active.id}
+            currency={currency}
           />
         </div>
         <nav
@@ -213,7 +220,14 @@ async function Workspace({ household, create }: Params) {
               className="flex items-center gap-2 rounded-xl p-3 text-sm hover:bg-accent aria-[current=page]:bg-secondary aria-[current=page]:font-semibold"
             >
               <House size={17} className="shrink-0" />
-              <span className="wrap-anywhere">{home.name}</span>
+              <span className="wrap-anywhere">
+                {home.name}
+                {/* The code is part of the link name: "Olive · EUR". */}
+                <span className="text-muted-foreground">
+                  {" "}
+                  · {home.currency}
+                </span>
+              </span>
               {home.id === active.id && (
                 <Check size={17} className="ml-auto shrink-0" />
               )}

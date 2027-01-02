@@ -50,6 +50,10 @@ export const importCommand = z
   .strictObject({
     ...stamp,
     requestId: uuid,
+    // Spec 003: the currency the browser parsed the document in. The route
+    // compares it with the household's before confirm_import, which never
+    // receives it.
+    currency: z.enum(Constants.public.Enums.household_currency),
     candidateCount: z.int().min(1).max(500),
     rows: z.array(selection).min(1).max(500),
   })

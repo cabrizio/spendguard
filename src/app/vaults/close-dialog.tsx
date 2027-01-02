@@ -1,6 +1,6 @@
 "use client";
 
-import { money } from "@/lib/budget";
+import { useMoney } from "@/components/household-currency";
 import type { Vault } from "@/lib/cash-flow/vault-snapshot";
 import { VaultDialog } from "./vault-dialog";
 
@@ -13,6 +13,7 @@ export function CloseDialog({
   vault: Vault;
   onClose: () => void;
 }) {
+  const money = useMoney().format;
   const remaining = BigInt(vault.holdingCents) > 0n;
   return (
     <VaultDialog

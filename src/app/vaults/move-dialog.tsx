@@ -1,6 +1,6 @@
 "use client";
 
-import { money, parseExpense } from "@/lib/budget";
+import { useMoney } from "@/components/household-currency";
 import { isPostedDate } from "@/lib/cash-flow/input";
 import type { Vault, VaultHistoryRow } from "@/lib/cash-flow/vault-snapshot";
 import { VaultDialog } from "./vault-dialog";
@@ -21,6 +21,7 @@ export function MoveDialog({
   accountCents: string;
   onClose: () => void;
 }) {
+  const money = useMoney();
   const into = direction === "in";
   return (
     <VaultDialog
@@ -32,11 +33,15 @@ export function MoveDialog({
       submitLabel={move ? "Save changes" : into ? "Move in" : "Move out"}
       onClose={onClose}
       build={(form) => {
-        const cents = parseExpense(String(form.get("amount") ?? "").trim());
-        if (!cents)
+        const amount = money.parse(String(form.get("amount") ?? "").trim());
+        if (amount.error)
           return {
             name: "amount",
-            message: "Enter $0.01 to $9,999,999.99 with at most two decimals.",
+            // USD keeps the 003 vault message.
+            message:
+              money.currency === "USD"
+                ? "Enter $0.01 to $9,999,999.99 with at most two decimals."
+                : money.hint(amount.error),
           };
         const date = form.get("date");
         if (!isPostedDate(date, today))
@@ -50,7 +55,7 @@ export function MoveDialog({
         const common = {
           requestId: crypto.randomUUID(),
           date,
-          amountCents: String(cents),
+          amountCents: String(amount.cents),
           note: note || null,
         };
         if (move)
@@ -70,21 +75,21 @@ export function MoveDialog({
     >
       <p className="text-sm font-normal">
         {into
-          ? "The account holds " + money(accountCents) + "."
-          : "This vault holds " + money(vault.holdingCents) + "."}{" "}
+          ? "The account holds " + money.format(accountCents) + "."
+          : "This vault holds " + money.format(vault.holdingCents) + "."}{" "}
         {into
           ? "Moving money in takes it out of the account."
           : "Moving money out returns it to the account."}
       </p>
       <label>
-        Amount (USD)
+        Amount ({money.label})
         <input
           name="amount"
           required
           inputMode="decimal"
           autoComplete="off"
-          placeholder="0.00"
-          defaultValue={move && (Number(move.amountCents) / 100).toFixed(2)}
+          placeholder={money.inputValue(0)}
+          defaultValue={move && money.inputValue(BigInt(move.amountCents))}
         />
       </label>
       <label>
