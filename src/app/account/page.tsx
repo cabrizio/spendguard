@@ -6,6 +6,7 @@ import { isMonth, isUuid } from "@/lib/budget";
 import { requireUser } from "@/lib/supabase/require-user";
 import { loadCashSnapshot } from "@/lib/supabase/cash-flow";
 import { SignOut } from "../auth/forms";
+import { Forecast } from "./forecast";
 import { Statement } from "./statement";
 
 export const metadata = { title: "Account" };
@@ -95,6 +96,7 @@ export default async function Account({ searchParams }: PageProps<"/account">) {
         <ExpenseDialogs>
           <Statement owner={home.owner_id === user.id} />
         </ExpenseDialogs>
+        <Forecast owner={home.owner_id === user.id} />
       </AccountTotal>
     </main>
   );

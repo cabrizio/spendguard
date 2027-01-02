@@ -21,7 +21,7 @@ type Props = {
   submitLabel: string;
   onClose: () => void;
   fields?: {
-    type: "opening" | "payment";
+    type: "opening" | "payment" | "expectation";
     date: string;
     cents?: string;
     income?: { kind: "salary" | "extra"; description: string | null };
@@ -101,11 +101,18 @@ export function CashDialog({
           "amount",
           fields.type === "payment"
             ? "Enter $0.01 to $9,999,999.99 with at most two decimal places."
-            : "Enter between -$9,999,999.99 and $9,999,999.99 with at most two decimal places.",
+            : fields.type === "expectation"
+              ? "Enter $0.00 to $9,999,999.99 with at most two decimal places."
+              : "Enter between -$9,999,999.99 and $9,999,999.99 with at most two decimal places.",
         );
-      const date = data.get("date");
-      if (!isPostedDate(date, today))
-        return reject("date", "Choose a valid date through " + today + ".");
+      // An expectation belongs to a month, never to a posted date.
+      let date = "";
+      if (fields.type !== "expectation") {
+        const posted = data.get("date");
+        if (!isPostedDate(posted, today))
+          return reject("date", "Choose a valid date through " + today + ".");
+        date = posted;
+      }
       const description = String(data.get("description") ?? "").trim();
       if ([...description].length > 80)
         return reject("description", "Use up to 80 characters.");
@@ -152,15 +159,22 @@ export function CashDialog({
       const saved = receipt.parse(data);
       if (
         saved.requestId !== command.requestId ||
-        saved.key !== (command.action === "setOpening" ? household : command.id)
+        saved.key !==
+          (command.action === "setOpening"
+            ? household
+            : command.action === "setExpectation"
+              ? command.month
+              : command.id)
       )
         throw new Error();
       afterSave(
         command.action === "setOpening"
           ? "Opening balance saved."
-          : command.action === "deleteIncome"
-            ? "Income deleted."
-            : "Income saved.",
+          : command.action === "setExpectation"
+            ? "Expected salary saved."
+            : command.action === "deleteIncome"
+              ? "Income deleted."
+              : "Income saved.",
       );
       modal.current?.close();
       if (
@@ -222,12 +236,14 @@ export function CashDialog({
               </label>
             )}
             <label>
-              Amount (USD)
+              {fields.type === "expectation"
+                ? "Expected salary (USD)"
+                : "Amount (USD)"}
               <input
                 {...field("amount")}
                 required
                 autoComplete="off"
-                inputMode={fields.income ? "decimal" : "text"}
+                inputMode={fields.type === "opening" ? "text" : "decimal"}
                 placeholder="0.00"
                 defaultValue={
                   fields.cents === undefined
@@ -236,17 +252,19 @@ export function CashDialog({
                 }
               />
             </label>
-            <label>
-              {fields.income ? "Received date" : "Effective date"}
-              <input
-                type="date"
-                className="min-w-0"
-                {...field("date")}
-                required
-                max={today}
-                defaultValue={fields.date}
-              />
-            </label>
+            {fields.type !== "expectation" && (
+              <label>
+                {fields.income ? "Received date" : "Effective date"}
+                <input
+                  type="date"
+                  className="min-w-0"
+                  {...field("date")}
+                  required
+                  max={today}
+                  defaultValue={fields.date}
+                />
+              </label>
+            )}
             {fields.income && (
               <label>
                 Description

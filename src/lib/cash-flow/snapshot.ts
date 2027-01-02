@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isMonth, isPurchaseDate, isUuid } from "../budget.ts";
+import { forecastNextMonth } from "./forecast.ts";
 import { parseWireCents } from "./input.ts";
 import { Constants } from "../supabase/database.types.ts";
 
@@ -7,7 +8,7 @@ import { Constants } from "../supabase/database.types.ts";
 // Validate the wire shape before handing any private data to a page or route.
 export const uuid = z.string().refine(isUuid).toLowerCase();
 export const date = z.string().refine(isPurchaseDate);
-const month = z.string().refine(isMonth);
+export const month = z.string().refine(isMonth);
 const page = z.int().min(1).max(99999999);
 export const version = z.int().min(0).max(2147483647);
 const revision = z
@@ -91,6 +92,59 @@ const monthlyStatement = z.discriminatedUnion("beforeOpening", [
     hasMore: z.literal(false),
   }),
 ]);
+// Owner estimates. Unset means no row: null cents and version 0.
+export const expectationCents = z
+  .string()
+  .refine((value) => parseWireCents(value, "expectation") !== null);
+const expectation = z
+  .strictObject({ month, cents: expectationCents.nullable(), version })
+  .refine((entry) => (entry.cents === null) === (entry.version === 0));
+const expectations = z.strictObject({
+  current: expectation,
+  next: expectation,
+});
+const actuals = { salaryCents: unsigned, expensesCents: unsigned };
+
+// Raw forecast inputs from cash_snapshot. Only the server sees this shape.
+const monthTotal = z.strictObject({ month, expensesCents: unsigned });
+const forecastInputs = z.strictObject({
+  historyStart: date.nullable(),
+  months: z.tuple([monthTotal, monthTotal, monthTotal]),
+  current: z.strictObject({ month, ...actuals }),
+  expectations,
+});
+
+// The six outputs from forecast.ts plus the inputs a reader needs to explain
+// them. This is the wire shape the route and browser share.
+const span = z.strictObject({ month, start: date, end: date });
+const source = span.extend({
+  complete: z.boolean(),
+  cents: unsigned.nullable(),
+});
+const estimate = z.union([
+  z.strictObject({ cents, missing: z.tuple([]) }),
+  z.strictObject({
+    cents: z.null(),
+    missing: z
+      .array(z.enum(["history", "currentSalary", "nextSalary"]))
+      .min(1)
+      .max(3),
+  }),
+]);
+const forecast = z.strictObject({
+  current: span,
+  target: span,
+  sources: z.tuple([source, source, source]),
+  expectations,
+  actuals: z.strictObject(actuals),
+  spending: estimate,
+  net: estimate,
+  salaryDue: estimate,
+  spendingLeft: estimate,
+  opening: estimate,
+  closing: estimate,
+});
+
 const snapshot = z.strictObject({
   ...stamp,
   household: uuid,
@@ -110,29 +164,103 @@ const snapshot = z.strictObject({
     }),
   ]),
   statement: monthlyStatement.optional(),
+  // Present exactly when a statement is, independent of its month and page.
+  forecast: forecast.optional(),
+});
+const databaseSnapshot = snapshot.extend({
+  forecast: forecastInputs.optional(),
 });
 export type CashSnapshot = z.infer<typeof snapshot>;
+export type CashForecast = z.infer<typeof forecast>;
 export type CashStatement = z.infer<typeof monthlyStatement>;
 export type CashRow = z.infer<typeof row>;
 
 // The server adapter and the browser must agree about default statements.
+function matchesSelection(
+  data: { household: string; today: string; statement?: CashStatement },
+  household: string,
+  selection: CashQuery,
+) {
+  if (data.household !== household) return false;
+  const period = data.statement;
+  if (selection.view === "summary") return !period;
+  const requestedMonth = selection.month ?? data.today.slice(0, 7);
+  return (
+    period?.month === requestedMonth && period.page === (selection.page ?? 1)
+  );
+}
+
 export function parseSnapshot(
   data: unknown,
   household: string,
   selection: CashQuery,
 ): CashSnapshot | null {
   const result = snapshot.safeParse(data);
-  if (!result.success || result.data.household !== household) return null;
-  const period = result.data.statement;
-  if (selection.view === "statement") {
-    const requestedMonth = selection.month ?? result.data.today.slice(0, 7);
+  if (!result.success || !matchesSelection(result.data, household, selection))
+    return null;
+  const { statement, forecast, today } = result.data;
+  // A forecast always describes the household's current month.
+  if (!statement !== !forecast) return null;
+  if (forecast && forecast.current.month !== today.slice(0, 7)) return null;
+  return result.data;
+}
+
+// Validate the database's raw inputs, check they describe today's window and
+// derive the six outputs once on the server.
+export function parseDatabaseSnapshot(
+  data: unknown,
+  household: string,
+  selection: CashQuery,
+): CashSnapshot | null {
+  const result = databaseSnapshot.safeParse(data);
+  if (!result.success || !matchesSelection(result.data, household, selection))
+    return null;
+  const { forecast: inputs, ...rest } = result.data;
+  if (!rest.statement !== !inputs) return null;
+  if (!inputs) return rest;
+  try {
+    const { expectations, current } = inputs;
+    const output = forecastNextMonth({
+      today: rest.today,
+      historyStart: inputs.historyStart,
+      cashCents: rest.cashCents,
+      monthlyExpensesCents: Object.fromEntries(
+        inputs.months.map((entry) => [entry.month, entry.expensesCents]),
+      ),
+      current: {
+        expectedSalaryCents: expectations.current.cents,
+        salaryCents: current.salaryCents,
+        expensesCents: current.expensesCents,
+      },
+      nextExpectedSalaryCents: expectations.next.cents,
+    });
     if (
-      period?.month !== requestedMonth ||
-      period.page !== (selection.page ?? 1)
+      current.month !== output.current.month ||
+      expectations.current.month !== output.current.month ||
+      expectations.next.month !== output.target.month ||
+      inputs.months.some(
+        (entry, index) => entry.month !== output.sources[index].month,
+      )
     )
       return null;
-  } else if (period) return null;
-  return result.data;
+    return parseSnapshot(
+      {
+        ...rest,
+        forecast: {
+          ...output,
+          expectations,
+          actuals: {
+            salaryCents: current.salaryCents,
+            expensesCents: current.expensesCents,
+          },
+        },
+      },
+      household,
+      selection,
+    );
+  } catch {
+    return null;
+  }
 }
 
 export const preview = z.strictObject({
@@ -142,7 +270,8 @@ export const preview = z.strictObject({
   version,
 });
 export const receipt = z.strictObject({
-  key: uuid,
+  // A payment ID, the household for an opening or YYYY-MM for an expectation.
+  key: z.union([uuid, month]),
   requestId: uuid,
   version: version.min(1).nullable(),
 });

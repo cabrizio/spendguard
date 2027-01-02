@@ -211,6 +211,39 @@ and `kind`. Expenses use `expense` with `payee` and `category`. Credits use
 `salary` or `extra` with an optional `description`. The browser tests use a
 **Document type** selector, **PDF file** input and **Review entries** list.
 
+### Forecast tests
+
+`npm test` runs the [calculation tests](../../tests/forecast.test.mjs) and the
+embedded [history tests](../../tests/forecast-history.test.mjs) against the
+[expectation](../../supabase/migrations/20261229000800_salary_expectations.sql),
+[forecast input](../../supabase/migrations/20261229000900_forecast_inputs.sql)
+and [opt-in](../../supabase/migrations/20261229001000_forecast_opt_in.sql)
+migrations. A scenario reports TODO if its migration is absent, and
+`FORECAST_HISTORY_STRICT=1` fails instead. The
+scenarios derive the window from the snapshot's `today`, so they follow the
+real local calendar.
+
+| Database call | Input | Result |
+| --- | --- | --- |
+| `set_expectation(target, command)` | `requestId`, `month` (`YYYY-MM`), nonnegative `cents` and `expectedVersion` (0 creates) | `requestId`, `key` (the month) and `version`. Owner only. A replay returns the first result. |
+| `cash_snapshot(target, query)` statement view | Add `"forecast": true`, also in `known` | Adds `forecast` with `historyStart`, three source `months` with `expensesCents`, `current` month `salaryCents` and `expensesCents`, and `expectations.current` and `.next` with `month`, `cents` (null when unset) and `version` |
+
+The route turns these inputs into the six outputs with the
+[calculation](../../src/lib/cash-flow/forecast.ts). Its `forecast` field adds
+`current`, `target`, `sources`, `expectations`, `actuals` and each output as
+`cents` with ordered `missing` reasons.
+
+With `npm run dev:local` running, use
+`python3 -B scripts/run-browser.py tests/auth/forecast.py` for the
+[live checks](../../tests/auth/forecast.py). They cover `setExpectation`, the
+forecast snapshot and two browsers, and run as `npm run test:forecast` and in
+`npm run test:live`. The browser tests use a
+**Next month forecast** region, **Set expected salary for _Month YYYY_**
+buttons for the owner only, an **Expected salary (USD)** field, a
+**Save expected salary** button and the estimate labels **Estimated spending**,
+**Net change**, **Salary still due**, **Spending still to come**,
+**Estimated opening balance** and **Estimated closing balance**.
+
 ## Local setup after implementation
 
 Use Node 24, npm, Python 3.9+ with venv and pip, Docker and a disposable
@@ -298,6 +331,10 @@ in **Account → Import PDF**.
 ## C. Forecast
 
 Use a pure calculation fixture fixed at April 20, with January 1 activity.
+The [calculation tests](../../tests/forecast.test.mjs) cover all six US3
+examples, rounding, overspending, negative cash, exact large sums, year
+rollover and leap February against the pure
+[calculation](../../src/lib/cash-flow/forecast.ts). Run `node --test tests/forecast.test.mjs`.
 For the live run shift the example to the last three complete local months,
 using their first days, and replay the four Story 1 entries this month.
 
@@ -322,4 +359,5 @@ names alongside automated WCAG 2.2 AA checks. Use five new volunteers and
 synthetic data for SC-004. At least four must enter salary and explain today's
 cash, budget remaining and projected closing cash unaided within three minutes.
 Record anonymous outcomes separately from [the MVP trial](../001-family-budget/usability.md).
-Missing human results remain pending.
+Missing human results remain pending. Run the sessions with the [moderator guide](usability.md)
+and record them in [trial-results.json](trial-results.json).

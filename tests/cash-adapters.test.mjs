@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadCashSnapshot, runCashCommand } from "./cash-adapters.mjs";
+import { forecastNextMonth } from "../src/lib/cash-flow/forecast.ts";
 
 const uuid = () => crypto.randomUUID();
 const household = uuid(),
@@ -45,7 +46,60 @@ const statement = {
   closingCents: wide,
   rows: [expense],
 };
-const snapshot = { ...summary, statement };
+// cash_snapshot returns raw forecast inputs for the household's month.
+function forecastInputs(date) {
+  const shift = (n) =>
+    new Date(Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1 + n, 1))
+      .toISOString()
+      .slice(0, 7);
+  return {
+    historyStart: "2024-01-01",
+    months: [-3, -2, -1].map((n) => ({
+      month: shift(n),
+      expensesCents: "9007199254740993",
+    })),
+    current: { month: shift(0), salaryCents: "0", expensesCents: "5" },
+    expectations: {
+      current: { month: shift(0), cents: "200000", version: 1 },
+      next: { month: shift(1), cents: null, version: 0 },
+    },
+  };
+}
+// The loader replaces them with the calculated outputs for the wire.
+function served(data) {
+  if (!data.forecast) return data;
+  const { expectations, current, months, historyStart } = data.forecast;
+  const output = forecastNextMonth({
+    today: data.today,
+    historyStart,
+    cashCents: data.cashCents,
+    monthlyExpensesCents: Object.fromEntries(
+      months.map((entry) => [entry.month, entry.expensesCents]),
+    ),
+    current: {
+      expectedSalaryCents: expectations.current.cents,
+      salaryCents: current.salaryCents,
+      expensesCents: current.expensesCents,
+    },
+    nextExpectedSalaryCents: expectations.next.cents,
+  });
+  return {
+    ...data,
+    forecast: {
+      ...output,
+      expectations,
+      actuals: {
+        salaryCents: current.salaryCents,
+        expensesCents: current.expensesCents,
+      },
+    },
+  };
+}
+const inputs = forecastInputs(today);
+// The loader opts statements, and their validators, in to forecast inputs.
+const sent = (input) =>
+  input.view === "statement" ? { ...input, forecast: true } : input;
+const snapshot = { ...summary, statement, forecast: inputs };
 const proposal = { date: today, cents: "-500" };
 const preview = {
   today,
@@ -95,6 +149,7 @@ test("snapshots preserve wide strings, aliases, defaults and unavailable pre-ope
         ...summary,
         opening: { ...summary.opening, date: "2024-05-01" },
         today: "2024-05-01",
+        forecast: forecastInputs("2024-05-01"),
         statement: {
           ...statement,
           beforeOpening: true,
@@ -108,9 +163,12 @@ test("snapshots preserve wide strings, aliases, defaults and unavailable pre-ope
     ],
   ]) {
     const ctx = context(input, ok(data));
-    assert.deepEqual(await loadCashSnapshot(ctx), ok(data));
+    assert.deepEqual(await loadCashSnapshot(ctx), ok(served(data)));
     assert.deepEqual(ctx.calls, [
-      { name: "cash_snapshot", args: { target: household, query: input } },
+      {
+        name: "cash_snapshot",
+        args: { target: household, query: sent(input) },
+      },
     ]);
   }
 });
@@ -119,7 +177,10 @@ test("only exact scope can yield unchanged and missing household data denies acc
   const unchanged = { unchanged: true };
   const ctx = context({ ...query, known }, ok(unchanged));
   assert.deepEqual(await loadCashSnapshot(ctx), unchanged);
-  assert.deepEqual(ctx.calls[0].args.query.known, known);
+  assert.deepEqual(ctx.calls[0].args.query, {
+    ...sent(query),
+    known: sent(known),
+  });
   for (const patch of [
     { household: uuid() },
     { pageUserId: uuid() },
@@ -130,8 +191,8 @@ test("only exact scope can yield unchanged and missing household data denies acc
       { ...query, known: { ...known, ...patch } },
       ok(snapshot),
     );
-    assert.deepEqual(await loadCashSnapshot(changed), ok(snapshot));
-    assert.deepEqual(changed.calls[0].args.query, query);
+    assert.deepEqual(await loadCashSnapshot(changed), ok(served(snapshot)));
+    assert.deepEqual(changed.calls[0].args.query, sent(query));
   }
   assert.deepEqual(
     await loadCashSnapshot(context(query, ok(unchanged))),
@@ -153,6 +214,31 @@ test("unexpected data, mismatched statements and invalid selections fail closed"
     { ...snapshot, opening: { ...summary.opening, assumed: true } },
     { ...snapshot, statement: { ...statement, page: 2 } },
     { ...snapshot, statement: { ...statement, month: "2024-03" } },
+    // Forecast inputs must accompany a statement and describe today's window.
+    { ...summary, statement },
+    { ...snapshot, forecast: forecastInputs("2024-05-01") },
+    { ...snapshot, forecast: { ...inputs, months: inputs.months.slice(1) } },
+    {
+      ...snapshot,
+      forecast: { ...inputs, current: { ...inputs.current, month: "2024-03" } },
+    },
+    ...[
+      { cents: null, version: 1 },
+      { cents: "0", version: 0 },
+      { cents: "-1", version: 1 },
+      { month: "2024-06" },
+    ].map((fields) => ({
+      ...snapshot,
+      forecast: {
+        ...inputs,
+        expectations: {
+          ...inputs.expectations,
+          next: { ...inputs.expectations.next, ...fields },
+        },
+      },
+    })),
+    { ...snapshot, forecast: { ...inputs, historyStart: "2024-02-30" } },
+    { ...snapshot, forecast: { ...inputs, spendingCents: "1" } },
     ...[
       { author: userId },
       { created_by: userId },
@@ -167,6 +253,12 @@ test("unexpected data, mismatched statements and invalid selections fail closed"
       await loadCashSnapshot(context(query, ok(data))),
       failure("PT503"),
     );
+  assert.deepEqual(
+    await loadCashSnapshot(
+      context({ view: "summary" }, ok({ ...summary, forecast: inputs })),
+    ),
+    failure("PT503"),
+  );
   for (const input of [
     { view: "summary", page: 1 },
     { ...query, page: "1" },
@@ -178,7 +270,7 @@ test("unexpected data, mismatched statements and invalid selections fail closed"
   }
 });
 
-test("the five command adapters forward stable IDs, versions and exact fields", async () => {
+test("the six command adapters forward stable IDs, versions and exact fields", async () => {
   const requestId = uuid();
   for (const [action, name, fields, result] of [
     ["previewOpening", "preview_opening", proposal, preview],
@@ -187,6 +279,12 @@ test("the five command adapters forward stable IDs, versions and exact fields", 
       "set_opening",
       { ...proposal, today, revision, requestId, expectedVersion: 1 },
       { key: household, requestId, version: 2 },
+    ],
+    [
+      "setExpectation",
+      "set_expectation",
+      { requestId, month: "2024-05", cents: "0", expectedVersion: 0 },
+      { key: "2024-05", requestId, version: 1 },
     ],
     [
       "createIncome",
@@ -243,6 +341,35 @@ test("invalid inputs never dispatch and mismatched or lost receipts never imply 
       failure("PT503"),
     );
   }
+  // An expectation receipt names its month, never another key.
+  const expectation = {
+    action: "setExpectation",
+    requestId: uuid(),
+    month: "2024-05",
+    cents: "200000",
+    expectedVersion: 1,
+  };
+  for (const patch of [
+    { month: "2024-5" },
+    { cents: "-1" },
+    { cents: 200000 },
+    { date: today },
+    { expectedVersion: "1" },
+  ])
+    assert.deepEqual(
+      await runCashCommand(context({ ...expectation, ...patch }, ok({}))),
+      failure("PT400"),
+    );
+  for (const key of [household, "2024-06"])
+    assert.deepEqual(
+      await runCashCommand(
+        context(
+          expectation,
+          ok({ key, requestId: expectation.requestId, version: 2 }),
+        ),
+      ),
+      failure("PT503"),
+    );
   const lost = context(input, new Error("private"));
   assert.deepEqual(await runCashCommand(lost), failure("PT503"));
   assert.equal(lost.calls.length, 1);

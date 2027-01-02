@@ -11,6 +11,7 @@ function write(request: NextRequest) {
         "requestId",
         "id",
         "date",
+        "month",
         "cents",
         "kind",
         "description",

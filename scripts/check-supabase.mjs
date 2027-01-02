@@ -1,6 +1,21 @@
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
+
+const psql = [
+  "exec",
+  "-i",
+  "supabase_db_spendguard",
+  "psql",
+  "-X",
+  "-v",
+  "ON_ERROR_STOP=1",
+  "-U",
+  "postgres",
+  "-d",
+  "postgres",
+];
 
 // Use only this checkout's local services. Do not print CLI status or keys.
 const status = JSON.parse(
@@ -25,24 +40,44 @@ assert.equal(
   "Expected anonymous expense reads to be denied",
 );
 
+// Every worktree shares one database volume, and `supabase start` reuses it
+// without applying newer migrations. Fail before features break with a 503.
+const files = readdirSync(new URL("../supabase/migrations/", import.meta.url))
+  .filter((name) => /^\d+_.+\.sql$/.test(name))
+  .sort();
+const applied = new Set(
+  execFileSync(
+    "docker",
+    [
+      ...psql,
+      "-tAc",
+      "select version from supabase_migrations.schema_migrations",
+    ],
+    { encoding: "utf8" },
+  )
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean),
+);
+const pending = files.filter((name) => !applied.has(name.split("_", 1)[0]));
+assert.equal(
+  pending.length,
+  0,
+  `Local database is missing ${pending.length} migration(s):\n  ${pending.join(
+    "\n  ",
+  )}\nReview the SQL, then run \`npx supabase migration up\`.`,
+);
+const known = new Set(files.map((name) => name.split("_", 1)[0]));
+const extra = [...applied].filter((version) => !known.has(version));
+if (extra.length)
+  console.log(
+    `Note: database has ${extra.length} migration(s) not in this checkout ` +
+      `(${extra.join(", ")}), likely applied from another worktree.`,
+  );
+
 // Emulate two verified subjects inside a transaction, never create a login.
-execFileSync(
-  "docker",
-  [
-    "exec",
-    "-i",
-    "supabase_db_spendguard",
-    "psql",
-    "-X",
-    "-v",
-    "ON_ERROR_STOP=1",
-    "-U",
-    "postgres",
-    "-d",
-    "postgres",
-  ],
-  {
-    input: `
+execFileSync("docker", psql, {
+  input: `
   begin;
   select gen_random_uuid() as actor, gen_random_uuid() as stranger, gen_random_uuid() as home \\gset
   insert into auth.users(id,email_confirmed_at) values (:'actor', now()), (:'stranger', now());
@@ -65,8 +100,7 @@ execFileSync(
   end $$;
   rollback;
   `,
-  },
-);
+});
 console.log(
   "Auth and test mail healthy, anonymous API denied, owner write/read and stranger isolation passed. Test rows rolled back.",
 );
